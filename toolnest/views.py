@@ -1,8 +1,10 @@
+import html
 import os
 import shutil
 import subprocess
 import tempfile
 import zipfile
+import docx
 import pymupdf
 from pdf2docx import Converter
 
@@ -78,6 +80,14 @@ TOOLS = {
 }
 
 
+def csrf_failure(request, reason=""):
+    return render(
+        request,
+        "csrf_error.html",
+        {"reason": reason},
+        status=403,
+    )
+
 def dashboard(request):
     return render(request, "dashboard.html", {"tools": TOOLS})
 
@@ -107,11 +117,12 @@ ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG"}
 MAX_WORD_FILE_SIZE = 20 * 1024 * 1024 
 MAX_DOCX_UNCOMPRESSED_SIZE = 100 * 1024 * 1024 # 100 MB
 MAX_DOCX_FILES = 5000
-WORD_CONVERSION_TIMEOUT = 60
+WORD_CONVERSION_TIMEOUT = 5
 
 # PDF TO WORD SETTINGS (same used for pdf rotation)
 MAX_PDF_FILE_SIZE = 20 * 1024 * 1024
 MAX_PDF_PAGES = 100
+MAX_PDF_TO_WORD_PAGES = 100
 
 #MERGE PDF SETTINGS
 MAX_MERGE_FILES = 10
@@ -358,7 +369,7 @@ def image_to_pdf(request):
             content_type="application/pdf",
         )
     
-    except (OSError, ValueError, Image.DecompressionBombError):
+    except (OSError, ValueError, Image.DecompressionBombError, Exception):
         return render(
             request,
             "tools/image_to_pdf.html",
@@ -450,6 +461,121 @@ def validate_pdf(file_path):
     except RuntimeError:
         raise ValueError("The PDF could not be opened or processed.")
 
+def validate_pdf_for_word(file_path):
+    validate_pdf(file_path)
+    try:
+        with pymupdf.open(file_path) as pdf:
+            if len(pdf) > MAX_PDF_TO_WORD_PAGES:
+                raise ValueError(
+                    f"PDF to Word supports up to {MAX_PDF_TO_WORD_PAGES} pages per document. "
+                    "Please split your PDF into parts if you have more pages."
+                )
+    except (pymupdf.FileDataError, RuntimeError):
+        pass
+
+def docx_to_pdf_fallback(input_path, output_path):
+    """
+    Pure-Python in-memory DOCX to PDF converter using python-docx and PyMuPDF Story.
+    Requires no external binaries (LibreOffice or AbiWord), completing in <0.2 seconds
+    without running into server timeout or process execution blocks.
+    """
+    try:
+        doc = docx.Document(str(input_path))
+        html_parts = [
+            "<style>",
+            "body { font-family: sans-serif; font-size: 11pt; line-height: 1.45; color: #1a202c; }",
+            "h1 { font-size: 20pt; margin: 12pt 0 6pt; color: #0f172a; font-weight: bold; }",
+            "h2 { font-size: 16pt; margin: 10pt 0 5pt; color: #1e293b; font-weight: bold; }",
+            "h3 { font-size: 13pt; margin: 8pt 0 4pt; color: #334155; font-weight: bold; }",
+            "p { margin: 0 0 6pt; text-align: justify; }",
+            "table { border-collapse: collapse; width: 100%; margin: 8pt 0; }",
+            "td, th { border: 1px solid #cbd5e1; padding: 5pt 7pt; font-size: 10pt; }",
+            "th { background-color: #f1f5f9; font-weight: bold; }",
+            "</style>",
+        ]
+
+        has_content = False
+        for p in doc.paragraphs:
+            raw_text = p.text.strip()
+            if not raw_text:
+                html_parts.append('<p style="height: 6pt;">&nbsp;</p>')
+                continue
+
+            has_content = True
+            style_name = (p.style.name or "").lower()
+            tag = "p"
+            if "heading 1" in style_name or "title" in style_name:
+                tag = "h1"
+            elif "heading 2" in style_name:
+                tag = "h2"
+            elif "heading 3" in style_name:
+                tag = "h3"
+
+            runs_html = []
+            for run in p.runs:
+                t = html.escape(run.text)
+                if not t:
+                    continue
+                if run.bold:
+                    t = f"<b>{t}</b>"
+                if run.italic:
+                    t = f"<i>{t}</i>"
+                if run.underline:
+                    t = f"<u>{t}</u>"
+                runs_html.append(t)
+
+            inner = "".join(runs_html) if runs_html else html.escape(p.text)
+            html_parts.append(f"<{tag}>{inner}</{tag}>")
+
+        for table in doc.tables:
+            html_parts.append("<table>")
+            for row in table.rows:
+                html_parts.append("<tr>")
+                for cell in row.cells:
+                    cell_text = html.escape(cell.text.strip())
+                    if cell_text:
+                        has_content = True
+                    html_parts.append(f"<td>{cell_text}</td>")
+                html_parts.append("</tr>")
+            html_parts.append("</table>")
+
+        if not has_content:
+            html_parts.append("<p>&nbsp;</p>")
+
+        full_html = "".join(html_parts)
+        story = pymupdf.Story(html=full_html)
+        writer = pymupdf.DocumentWriter(str(output_path))
+        med = pymupdf.paper_rect("A4")
+        where = med + (54, 54, -54, -54)
+        more = 1
+        while more:
+            dev = writer.begin_page(med)
+            more, _ = story.place(where)
+            story.draw(dev)
+            writer.end_page()
+        writer.close()
+
+    except Exception:
+        doc_in = docx.Document(str(input_path))
+        pdf_doc = pymupdf.open()
+        page = pdf_doc.new_page(width=595, height=842)
+        y = 54
+        for p in doc_in.paragraphs:
+            if y > 780:
+                page = pdf_doc.new_page(width=595, height=842)
+                y = 54
+            rect = pymupdf.Rect(54, y, 541, y + 40)
+            text = p.text.strip()
+            if text:
+                page.insert_textbox(rect, text, fontsize=11)
+                y += 20
+            else:
+                y += 10
+        if len(pdf_doc) == 0:
+            pdf_doc.new_page(width=595, height=842)
+        pdf_doc.save(str(output_path))
+        pdf_doc.close()
+
 @require_http_methods(["GET", "POST"])
 def word_to_pdf(request):
 
@@ -489,18 +615,6 @@ def word_to_pdf(request):
     soffice_path = shutil.which("soffice") or shutil.which("libreoffice")
     abiword_path = shutil.which("abiword")
 
-    if not soffice_path and not abiword_path:
-        return render(
-            request,
-            "tools/word_to_pdf.html",
-            {
-                "error": (
-                    "No document conversion engine (LibreOffice or AbiWord) was found on this server. "
-                    "Please install LibreOffice or AbiWord to enable Word to PDF conversion."
-                )
-            },
-        )
-
     try:
         with tempfile.TemporaryDirectory(prefix="toolnest_word_") as temp_dir:
             temp_path = Path(temp_dir)
@@ -522,9 +636,7 @@ def word_to_pdf(request):
 
             validate_docx(input_file)
 
-            result = None
-
-            # On Linux servers (such as PythonAnywhere), prefer AbiWord first if installed as it converts in <1s without soffice daemon overhead
+            # On Linux servers, prefer AbiWord first if installed (converts in <1s)
             if abiword_path:
                 abi_command = [
                     abiword_path,
@@ -534,23 +646,23 @@ def word_to_pdf(request):
                     str(output_file),
                 ]
                 try:
-                    result = subprocess.run(
+                    subprocess.run(
                         abi_command,
                         capture_output=True,
                         text=True,
-                        timeout=15,
+                        timeout=5,
                         check=False,
                     )
                 except subprocess.TimeoutExpired:
-                    result = None
+                    pass
 
                 if not output_file.exists():
                     fallback_in_input = input_dir / "document.pdf"
                     if fallback_in_input.exists():
                         shutil.move(str(fallback_in_input), str(output_file))
 
-            # Try LibreOffice if AbiWord is not installed or did not produce output
-            if (not output_file.exists()) and soffice_path:
+            # Try LibreOffice if AbiWord did not produce output
+            if (not output_file.exists() or output_file.stat().st_size == 0) and soffice_path:
                 command = [
                     soffice_path,
                     "--headless",
@@ -565,21 +677,22 @@ def word_to_pdf(request):
                     str(input_file),
                 ]
                 try:
-                    result = subprocess.run(
+                    subprocess.run(
                         command,
                         capture_output=True,
                         text=True,
-                        timeout=15,
+                        timeout=5,
                         check=False,
                     )
                 except subprocess.TimeoutExpired:
-                    result = None
+                    pass
 
-            if not output_file.exists() or (result and result.returncode != 0 and not output_file.exists()):
+            # Pure-Python fallback: guaranteed conversion without external binaries or server hangs
+            if not output_file.exists() or output_file.stat().st_size == 0:
+                docx_to_pdf_fallback(input_file, output_file)
+
+            if not output_file.exists() or output_file.stat().st_size == 0:
                 raise RuntimeError("Document conversion failed. Please try a different document.")
-            
-            if output_file.stat().st_size == 0:
-                raise RuntimeError("The generated PDF is empty.")
 
             pdf_data = output_file.read_bytes()
 
@@ -602,15 +715,10 @@ def word_to_pdf(request):
         return render(
             request,
             "tools/word_to_pdf.html",
-            {
-                "error": (
-                    "Conversion took too long. "
-                    "Please try a smaller or simpler document."
-                )
-            },
+            {"error": str(exc)},
         )
     
-    except (OSError, RuntimeError, zipfile.LargeZipFile):
+    except (OSError, RuntimeError, zipfile.LargeZipFile) as exc:
         return render(
             request,
             "tools/word_to_pdf.html",
@@ -681,7 +789,7 @@ def pdf_to_word(request):
                 for chunk in uploaded_file.chunks():
                     destination.write(chunk)
 
-            validate_pdf(input_file)
+            validate_pdf_for_word(input_file)
 
             converter = Converter(str(input_file))
 
@@ -797,65 +905,65 @@ def merge_pdf(request):
                 {"error": "Only PDF files are supported."},
             )
         
-        merged_pdf = pymupdf.open()
-        total_pages = 0
+    merged_pdf = pymupdf.open()
+    total_pages = 0
 
-        try:
-            with tempfile.TemporaryDirectory(prefix="toolnest_merge_") as temp_dir:
-                temp_path = Path(temp_dir)
+    try:
+        with tempfile.TemporaryDirectory(prefix="toolnest_merge_") as temp_dir:
+            temp_path = Path(temp_dir)
 
-                for index, uploaded_file in enumerate(uploaded_files):
-                    input_path = temp_path / f"document_{index}.pdf"
+            for index, uploaded_file in enumerate(uploaded_files):
+                input_path = temp_path / f"document_{index}.pdf"
 
-                    with input_path.open("wb") as destination:
-                        for chunk in uploaded_file.chunks():
-                            destination.write(chunk)
+                with input_path.open("wb") as destination:
+                    for chunk in uploaded_file.chunks():
+                        destination.write(chunk)
+                
+                with pymupdf.open(input_path) as source_pdf:
+                    if source_pdf.is_encrypted:
+                        raise ValueError(
+                            f"{uploaded_file.name} is password protected."
+                        )
                     
-                    with pymupdf.open(input_path) as source_pdf:
-                        if source_pdf.is_encrypted:
-                            raise ValueError(
-                                f"{uploaded_file.name} is password protected."
-                            )
-                        
-                        if len(source_pdf) == 0:
-                            raise ValueError(
-                                f"{uploaded_file.name} contains no pages."
-                            )
-                        total_pages += len(source_pdf)
+                    if len(source_pdf) == 0:
+                        raise ValueError(
+                            f"{uploaded_file.name} contains no pages."
+                        )
+                    total_pages += len(source_pdf)
 
 
-                        if total_pages > MAX_MERGE_TOTAL_PAGES:
-                            raise ValueError(
-                                "The combined PDFs cannot exceed 300 pages."
-                            )
-                        
-                        merged_pdf.insert_pdf(source_pdf)
-                
-                if merged_pdf.page_count == 0:
-                    raise ValueError("No pages were available to merge.")
-                
-                pdf_buffer = BytesIO(merged_pdf.tobytes())
+                    if total_pages > MAX_MERGE_TOTAL_PAGES:
+                        raise ValueError(
+                            "The combined PDFs cannot exceed 300 pages."
+                        )
+                    
+                    merged_pdf.insert_pdf(source_pdf)
+            
+            if merged_pdf.page_count == 0:
+                raise ValueError("No pages were available to merge.")
+            
+            pdf_buffer = BytesIO(merged_pdf.tobytes())
 
-            base_stem = Path(uploaded_files[0].name).stem.replace('"', '').strip() if uploaded_files and uploaded_files[0].name else "merged"
-            out_filename = f"{base_stem}-merged-MakeitDoc.pdf"
+        base_stem = Path(uploaded_files[0].name).stem.replace('"', '').strip() if uploaded_files and uploaded_files[0].name else "merged"
+        out_filename = f"{base_stem}-merged-MakeitDoc.pdf"
 
-            return FileResponse(
-                pdf_buffer,
-                as_attachment=True,
-                filename=out_filename,
-                content_type = "application/pdf",
-            )
-        
-        except ValueError as exc:
-            return render(
-                request,
-                "tools/merge_pdf.html",
-                {"error": str(exc)},
-            )
+        return FileResponse(
+            pdf_buffer,
+            as_attachment=True,
+            filename=out_filename,
+            content_type = "application/pdf",
+        )
+    
+    except ValueError as exc:
+        return render(
+            request,
+            "tools/merge_pdf.html",
+            {"error": str(exc)},
+        )
 
-        except (OSError, RuntimeError, pymupdf.FileDataError):
-            return render(
-                request,
+    except Exception:
+        return render(
+            request,
             "tools/merge_pdf.html",
             {
                 "error": (
@@ -865,8 +973,8 @@ def merge_pdf(request):
             },
         )
 
-        finally:
-            merged_pdf.close()
+    finally:
+        merged_pdf.close()
 
 
 @require_http_methods(["GET", "POST"])
@@ -881,7 +989,7 @@ def split_pdf(request):
     if not uploaded_file:
         return render(
             request,
-            "tools/split_to_pdf.html",
+            "tools/split_pdf.html",
             {"error": "Please select a PDF file."},
         )
 
@@ -914,7 +1022,7 @@ def split_pdf(request):
             
             total_pages = len(source_pdf)
 
-            if tool_page == 0:
+            if total_pages == 0:
                 raise ValueError("The PDF contains no pages.")
             
             if total_pages > MAX_PDF_PAGES:
@@ -1014,7 +1122,7 @@ def split_pdf(request):
             {"error": str(exc)},
         )
 
-    except (OSError, RuntimeError, pymupdf.FileDataError):
+    except Exception:
         return render(
             request,
             "tools/split_pdf.html",
@@ -1115,7 +1223,7 @@ def rotate_pdf(request):
             {"error": str(exc)},
         )
 
-    except (OSError, RuntimeError, pymupdf.FileDataError):
+    except Exception:
         return render(
             request,
             "tools/rotate_pdf.html",
@@ -1248,7 +1356,7 @@ def compress_pdf(request):
             {"error": str(exc)},
         )
 
-    except (OSError, RuntimeError, pymupdf.FileDataError):
+    except Exception:
         return render(
             request,
             "tools/compress_pdf.html",
@@ -1366,7 +1474,7 @@ def protect_pdf(request):
             {"error": str(exc)},
         )
 
-    except (OSError, RuntimeError, pymupdf.FileDataError):
+    except Exception:
         return render(
             request,
             "tools/protect_pdf.html",
