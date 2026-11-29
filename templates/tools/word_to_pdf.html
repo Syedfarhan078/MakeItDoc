@@ -109,8 +109,10 @@
     });
 
     wordForm.addEventListener("submit", function () {
-        wordSubmit.disabled = true;
-        wordSubmit.textContent = "Converting document...";
+        setTimeout(() => {
+            wordSubmit.disabled = true;
+            wordSubmit.textContent = "Converting document...";
+        }, 50);
     });
 </script>
 {% endblock %}

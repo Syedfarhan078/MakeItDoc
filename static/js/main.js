@@ -807,14 +807,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
         form.addEventListener("submit", function () {
             const submitBtn = this.querySelector("button[type='submit'], input[type='submit']");
-            if (submitBtn && !submitBtn.disabled) {
+            if (submitBtn) {
                 if (!submitBtn.querySelector(".btn-spinner")) {
                     const sp = document.createElement("span");
                     sp.className = "btn-spinner";
                     sp.setAttribute("aria-hidden", "true");
                     submitBtn.prepend(sp);
                 }
-                submitBtn.disabled = true;
+                // Delay disabling slightly so browser form dispatching is not interrupted on mobile
+                setTimeout(() => {
+                    if (submitBtn) submitBtn.disabled = true;
+                }, 50);
             }
 
             let actionText = "Processing Document...";

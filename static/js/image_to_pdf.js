@@ -219,8 +219,10 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        convertButton.disabled = true;
-        buttonText.textContent = "Generating PDF...";
+        setTimeout(() => {
+            convertButton.disabled = true;
+            buttonText.textContent = "Generating PDF...";
+        }, 50);
         setStatus("Uploading images and generating your PDF...");
     });
 

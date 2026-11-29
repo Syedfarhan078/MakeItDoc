@@ -297,8 +297,10 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         syncInputFiles();
-        mergeSubmit.disabled = true;
-        mergeSubmit.textContent = "Merging PDF documents...";
+        setTimeout(() => {
+            mergeSubmit.disabled = true;
+            mergeSubmit.textContent = "Merging PDF documents...";
+        }, 50);
     });
 
     renderFiles();

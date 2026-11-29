@@ -7,6 +7,7 @@ import pymupdf
 from pdf2docx import Converter
 
 from pathlib import Path
+from io import BytesIO
 
 from django.shortcuts import render
 from django.http import Http404, HttpResponse, FileResponse
@@ -523,8 +524,33 @@ def word_to_pdf(request):
 
             result = None
 
-            # Try LibreOffice if available
-            if soffice_path:
+            # On Linux servers (such as PythonAnywhere), prefer AbiWord first if installed as it converts in <1s without soffice daemon overhead
+            if abiword_path:
+                abi_command = [
+                    abiword_path,
+                    "--to=pdf",
+                    str(input_file),
+                    "-o",
+                    str(output_file),
+                ]
+                try:
+                    result = subprocess.run(
+                        abi_command,
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                        check=False,
+                    )
+                except subprocess.TimeoutExpired:
+                    result = None
+
+                if not output_file.exists():
+                    fallback_in_input = input_dir / "document.pdf"
+                    if fallback_in_input.exists():
+                        shutil.move(str(fallback_in_input), str(output_file))
+
+            # Try LibreOffice if AbiWord is not installed or did not produce output
+            if (not output_file.exists()) and soffice_path:
                 command = [
                     soffice_path,
                     "--headless",
@@ -538,37 +564,19 @@ def word_to_pdf(request):
                     str(output_dir),
                     str(input_file),
                 ]
-                result = subprocess.run(
-                    command,
-                    capture_output=True,
-                    text=True,
-                    timeout=WORD_CONVERSION_TIMEOUT,
-                    check=False,
-                )
-
-            # Fallback to AbiWord if soffice is not installed or failed to produce output
-            if (not soffice_path or result.returncode != 0 or not output_file.exists()) and abiword_path:
-                abi_command = [
-                    abiword_path,
-                    "--to=pdf",
-                    str(input_file),
-                    "-o",
-                    str(output_file),
-                ]
-                result = subprocess.run(
-                    abi_command,
-                    capture_output=True,
-                    text=True,
-                    timeout=WORD_CONVERSION_TIMEOUT,
-                    check=False,
-                )
-                if not output_file.exists():
-                    fallback_in_input = input_dir / "document.pdf"
-                    if fallback_in_input.exists():
-                        shutil.move(str(fallback_in_input), str(output_file))
+                try:
+                    result = subprocess.run(
+                        command,
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                        check=False,
+                    )
+                except subprocess.TimeoutExpired:
+                    result = None
 
             if not output_file.exists() or (result and result.returncode != 0 and not output_file.exists()):
-                raise RuntimeError("Document conversion failed.")
+                raise RuntimeError("Document conversion failed. Please try a different document.")
             
             if output_file.stat().st_size == 0:
                 raise RuntimeError("The generated PDF is empty.")
@@ -610,6 +618,17 @@ def word_to_pdf(request):
                 "error": (
                     "Something went wrong while converting your document. "
                     "Please try again with another DOCX File."
+                )
+            },
+        )
+    except Exception as exc:
+        return render(
+            request,
+            "tools/word_to_pdf.html",
+            {
+                "error": (
+                    "Document conversion failed. "
+                    "Please try again or use a simpler document."
                 )
             },
         )
@@ -656,7 +675,7 @@ def pdf_to_word(request):
             temp_path = Path(temp_dir)
 
             input_file = temp_path / "document.pdf"
-            output_file = temp_path / "document.pdf"
+            output_file = temp_path / "document.docx"
 
             with input_file.open("wb") as destination:
                 for chunk in uploaded_file.chunks():
@@ -664,7 +683,7 @@ def pdf_to_word(request):
 
             validate_pdf(input_file)
 
-            converter = Converter(str(output_file))
+            converter = Converter(str(input_file))
 
             try:
                 converter.convert(str(output_file))

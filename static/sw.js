@@ -1,15 +1,24 @@
 /**
- * MakeitDoc Service Worker (makeitdoc-v1)
+ * MakeitDoc Service Worker (makeitdoc-v2)
  * Provides offline caching for static assets & client-side studios:
  * - Quick Notes (/tools/notes/)
  * - Image Editor (/tools/image-editor/)
  * - Collage Maker (/tools/collage-maker/)
+ *
+ * NOTE: Server-side conversion tools (Merge, Compress, Split, Word-to-PDF, etc.)
+ * are dynamic and contain live CSRF tokens. They are NEVER cached to prevent
+ * CSRF 403 Forbidden token expiration errors.
  */
 
-const CACHE_NAME = "makeitdoc-v1";
+const CACHE_NAME = "makeitdoc-v2";
+
+const CLIENT_SIDE_OFFLINE_ROUTES = [
+    "/tools/notes/",
+    "/tools/image-editor/",
+    "/tools/collage-maker/"
+];
 
 const PRECACHE_ASSETS = [
-    "/",
     "/tools/notes/",
     "/tools/image-editor/",
     "/tools/collage-maker/",
@@ -77,8 +86,9 @@ self.addEventListener("fetch", (event) => {
         return;
     }
 
-    // HTML Pages & Navigation: Network first with offline fallback to cached shell
-    if (request.mode === "navigate" || request.headers.get("accept")?.includes("text/html")) {
+    // Client-side offline tools (Notes, Image Editor, Collage Maker): Cache with network refresh
+    const isClientTool = CLIENT_SIDE_OFFLINE_ROUTES.some(route => url.pathname.startsWith(route));
+    if (isClientTool) {
         event.respondWith(
             fetch(request)
                 .then((networkResponse) => {
@@ -88,28 +98,19 @@ self.addEventListener("fetch", (event) => {
                     }
                     return networkResponse;
                 })
-                .catch(async () => {
-                    const cachedResponse = await caches.match(request);
-                    if (cachedResponse) return cachedResponse;
+                .catch(() => caches.match(request))
+        );
+        return;
+    }
 
-                    // Offline routing for client-side offline tools
-                    if (url.pathname.includes("/notes/")) {
-                        return caches.match("/tools/notes/");
-                    }
-                    if (url.pathname.includes("/image-editor/")) {
-                        return caches.match("/tools/image-editor/");
-                    }
-                    if (url.pathname.includes("/collage-maker/")) {
-                        return caches.match("/tools/collage-maker/");
-                    }
-
-                    // Fallback to cached dashboard
-                    const fallback = await caches.match("/");
-                    if (fallback) return fallback;
-
-                    // Dedicated Offline Fallback Page
-                    return new Response(
-                        `<!DOCTYPE html>
+    // Server-side conversion pages & other HTML navigation:
+    // ALWAYS fetch live from network to ensure fresh CSRF tokens!
+    // Only fall back to an offline notice if completely disconnected.
+    if (request.mode === "navigate" || request.headers.get("accept")?.includes("text/html")) {
+        event.respondWith(
+            fetch(request).catch(() => {
+                return new Response(
+                    `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -126,14 +127,14 @@ self.addEventListener("fetch", (event) => {
 <body>
     <div class="offline-card">
         <h1>You are currently offline</h1>
-        <p>Client-side creative studios (Quick Notes, Image Editor, Collage Maker) work fully offline in your browser. Server-side conversions will resume as soon as your connection returns.</p>
+        <p>Document conversion tools require a secure connection to process files. Client-side studios (Quick Notes, Image Editor, Collage Maker) work fully offline in your browser.</p>
         <a href="/tools/notes/" class="btn">Open Quick Notes (Offline Ready)</a>
     </div>
 </body>
 </html>`,
-                        { headers: { "Content-Type": "text/html" } }
-                    );
-                })
+                    { headers: { "Content-Type": "text/html" } }
+                );
+            })
         );
         return;
     }
