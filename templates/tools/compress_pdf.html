@@ -43,19 +43,7 @@
                 >
             </label>
 
-            <div class="file-preview-card" id="filePreviewCard" style="display: none; margin: 16px 0; padding: 14px 18px; background: var(--surface-secondary); border: 1px solid var(--border); border-radius: var(--radius-card); align-items: center; gap: 14px;">
-                <div class="pdf-thumb-wrap" style="width: 52px; height: 66px;">
-                    <canvas class="pdf-thumb-canvas" id="compressThumb"></canvas>
-                    <span class="pdf-thumb-placeholder">PDF</span>
-                </div>
-                <div style="flex: 1; min-width: 0; text-align: left;">
-                    <strong id="previewFileName" style="display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--primary-text);"></strong>
-                    <span id="previewFileSize" style="font-size: 12px; color: var(--secondary-text); font-family: var(--font-mono);"></span>
-                </div>
-                <button type="button" id="clearFileBtn" style="background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; font-size: 12px; cursor: pointer; color: var(--secondary-text);">Change ✕</button>
-            </div>
-
-            <div class="word-file-name" id="fileName" style="display: none;">
+            <div class="word-file-name" id="fileName">
                 No file selected
             </div>
 
@@ -116,16 +104,15 @@
 
             <div class="word-error" id="clientError" style="display: none;"></div>
 
-            <div class="tool-sticky-bar">
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                    id="compressButton"
-                    disabled
-                >
-                    Compress Document →
-                </button>
-            </div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                id="compressButton"
+                style="width: 100%; margin-top: 22px;"
+                disabled
+            >
+                Compress Document →
+            </button>
         </form>
 
         <div class="tool-info-strip">
@@ -165,32 +152,12 @@ document.addEventListener("DOMContentLoaded", function () {
         clientError.style.display = "none";
     }
 
-    const previewCard = document.getElementById("filePreviewCard");
-    const previewFileName = document.getElementById("previewFileName");
-    const previewFileSize = document.getElementById("previewFileSize");
-    const compressThumb = document.getElementById("compressThumb");
-    const clearFileBtn = document.getElementById("clearFileBtn");
-
-    if (clearFileBtn) {
-        clearFileBtn.addEventListener("click", function (e) {
-            e.preventDefault();
-            fileInput.value = "";
-            previewCard.style.display = "none";
-            dropzone.style.display = "";
-            compressButton.disabled = true;
-            if (window.setMakeitDocStep) window.setMakeitDocStep(1);
-        });
-    }
-
     function handleFile(file) {
         clearError();
 
         if (!file) {
             fileName.textContent = "No file selected";
             compressButton.disabled = true;
-            if (previewCard) previewCard.style.display = "none";
-            if (dropzone) dropzone.style.display = "";
-            if (window.setMakeitDocStep) window.setMakeitDocStep(1);
             return;
         }
 
@@ -199,9 +166,6 @@ document.addEventListener("DOMContentLoaded", function () {
             fileInput.value = "";
             fileName.textContent = "No file selected";
             compressButton.disabled = true;
-            if (previewCard) previewCard.style.display = "none";
-            if (dropzone) dropzone.style.display = "";
-            if (window.setMakeitDocStep) window.setMakeitDocStep(1);
             return;
         }
 
@@ -210,9 +174,6 @@ document.addEventListener("DOMContentLoaded", function () {
             fileInput.value = "";
             fileName.textContent = "No file selected";
             compressButton.disabled = true;
-            if (previewCard) previewCard.style.display = "none";
-            if (dropzone) dropzone.style.display = "";
-            if (window.setMakeitDocStep) window.setMakeitDocStep(1);
             return;
         }
 
@@ -221,25 +182,11 @@ document.addEventListener("DOMContentLoaded", function () {
             fileInput.value = "";
             fileName.textContent = "No file selected";
             compressButton.disabled = true;
-            if (previewCard) previewCard.style.display = "none";
-            if (dropzone) dropzone.style.display = "";
-            if (window.setMakeitDocStep) window.setMakeitDocStep(1);
             return;
         }
 
         fileName.textContent = `${file.name} (${formatBytes(file.size)})`;
         compressButton.disabled = false;
-
-        if (previewCard && previewFileName && previewFileSize) {
-            previewFileName.textContent = file.name;
-            previewFileSize.textContent = formatBytes(file.size);
-            previewCard.style.display = "flex";
-            if (dropzone) dropzone.style.display = "none";
-            if (compressThumb && window.renderPdfThumbnail) {
-                window.renderPdfThumbnail(file, compressThumb, 52);
-            }
-        }
-        if (window.setMakeitDocStep) window.setMakeitDocStep(2);
     }
 
     fileInput.addEventListener("change", function () {

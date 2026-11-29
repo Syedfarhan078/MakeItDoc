@@ -65,16 +65,15 @@
                 <div id="fileItems"></div>
             </div>
 
-            <div class="tool-sticky-bar">
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                    id="mergeSubmit"
-                    disabled
-                >
-                    Merge Documents →
-                </button>
-            </div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                id="mergeSubmit"
+                style="width: 100%; margin-top: 20px;"
+                disabled
+            >
+                Merge Documents →
+            </button>
         </form>
 
         <div class="tool-info-strip">
@@ -102,42 +101,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     let selectedFiles = [];
     let draggedIndex = null;
-    let undoToastTimer = null;
-
-    function escapeHtml(text) {
-        const div = document.createElement("div");
-        div.textContent = text;
-        return div.innerHTML;
-    }
-
-    function showUndoToast(name, onUndo) {
-        let toast = document.getElementById("mergeUndoToast");
-        if (!toast) {
-            toast = document.createElement("div");
-            toast.className = "undo-toast";
-            toast.id = "mergeUndoToast";
-            document.body.appendChild(toast);
-        }
-        toast.innerHTML = `
-            <span>Removed "<strong>${escapeHtml(name)}</strong>"</span>
-            <button type="button" class="btn-undo-action" id="undoActionBtn">Undo ↺</button>
-        `;
-        toast.classList.add("is-visible");
-
-        if (undoToastTimer) clearTimeout(undoToastTimer);
-
-        const undoBtn = toast.querySelector("#undoActionBtn");
-        if (undoBtn) {
-            undoBtn.onclick = function () {
-                onUndo();
-                toast.classList.remove("is-visible");
-            };
-        }
-
-        undoToastTimer = setTimeout(() => {
-            toast.classList.remove("is-visible");
-        }, 5000);
-    }
 
     function formatBytes(bytes) {
         if (bytes < 1024 * 1024) {
@@ -169,11 +132,8 @@ document.addEventListener("DOMContentLoaded", function () {
             fileList.classList.remove("visible");
             fileCount.textContent = "0 files";
             mergeSubmit.disabled = true;
-            if (window.setMakeitDocStep) window.setMakeitDocStep(1);
             return;
         }
-
-        if (window.setMakeitDocStep) window.setMakeitDocStep(2);
 
         fileList.classList.add("visible");
         fileCount.textContent = selectedFiles.length + (selectedFiles.length === 1 ? " file" : " files");
@@ -185,13 +145,9 @@ document.addEventListener("DOMContentLoaded", function () {
             item.dataset.index = index;
 
             item.innerHTML = `
-                <div class="drag-handle-touch" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</div>
-                <div class="pdf-thumb-wrap">
-                    <canvas class="pdf-thumb-canvas" id="thumb_${index}"></canvas>
-                    <span class="pdf-thumb-placeholder">${index + 1}</span>
-                </div>
+                <div class="word-file-type" title="PDF">${index + 1}</div>
                 <div class="word-file-details">
-                    <strong title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</strong>
+                    <strong title="${file.name}">${file.name}</strong>
                     <span>${formatBytes(file.size)}</span>
                 </div>
                 <div class="word-file-actions">
@@ -200,12 +156,6 @@ document.addEventListener("DOMContentLoaded", function () {
                     <button type="button" class="remove-file" title="Remove file">✕</button>
                 </div>
             `;
-
-            // Render PDF Page 1 Thumbnail asynchronously
-            const thumbCanvas = item.querySelector(`#thumb_${index}`);
-            if (thumbCanvas && window.renderPdfThumbnail) {
-                window.renderPdfThumbnail(file, thumbCanvas, 48);
-            }
 
             item.querySelector(".move-up").addEventListener("click", function (e) {
                 e.stopPropagation();
@@ -229,13 +179,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
             item.querySelector(".remove-file").addEventListener("click", function (e) {
                 e.stopPropagation();
-                const removedFile = selectedFiles[index];
                 selectedFiles.splice(index, 1);
                 updateFiles();
-                showUndoToast(removedFile.name, () => {
-                    selectedFiles.splice(index, 0, removedFile);
-                    updateFiles();
-                });
             });
 
             item.addEventListener("dragstart", function () {
@@ -351,10 +296,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         syncInputFiles();
-        setTimeout(() => {
-            mergeSubmit.disabled = true;
-            mergeSubmit.textContent = "Merging PDF documents...";
-        }, 50);
+        mergeSubmit.disabled = true;
+        mergeSubmit.textContent = "Merging PDF documents...";
     });
 
     renderFiles();

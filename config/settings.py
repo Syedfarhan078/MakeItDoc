@@ -36,28 +36,16 @@ ALLOWED_HOSTS = [
     ).split(",")
     if host.strip()
 ]
-if "testserver" not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append("testserver")
 
-# CSRF Trusted Origins for HTTPS/HTTP on PythonAnywhere and local development
+# CSRF Trusted Origins for HTTPS on PythonAnywhere and local development
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.getenv(
         "CSRF_TRUSTED_ORIGINS",
-        "https://*.pythonanywhere.com,http://*.pythonanywhere.com,http://127.0.0.1,http://localhost",
+        "https://*.pythonanywhere.com,http://127.0.0.1,http://localhost",
     ).split(",")
     if origin.strip()
 ]
-for pa_domain in ("https://*.pythonanywhere.com", "http://*.pythonanywhere.com"):
-    if pa_domain not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append(pa_domain)
-
-# Reverse proxy SSL header: Essential for PythonAnywhere Nginx proxy to identify HTTPS requests
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-CSRF_COOKIE_SAMESITE = 'Lax'
-SESSION_COOKIE_SAMESITE = 'Lax'
-CSRF_FAILURE_VIEW = 'toolnest.views.csrf_failure'
-
 
 
 # Application definition

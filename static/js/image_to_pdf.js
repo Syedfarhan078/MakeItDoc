@@ -13,45 +13,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const status = document.getElementById("conversionStatus");
 
     const MAX_FILES = 20;
-    const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB per image (supports high-res mobile cameras)
-    const MAX_TOTAL_SIZE = 80 * 1024 * 1024; // 80 MB total
-    const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/mpo"];
+    const MAX_FILE_SIZE = 10 * 1024 * 1024;
+    const MAX_TOTAL_SIZE = 40 * 1024 * 1024;
+    const ALLOWED_TYPES = ["image/jpeg", "image/png"];
 
     let selectedFiles = [];
     let previewUrls = [];
-    let draggedImageIndex = null;
-    let undoToastTimer = null;
-
-    function showImageUndoToast(name, onUndo) {
-        let toast = document.getElementById("imageUndoToast");
-        if (!toast) {
-            toast = document.createElement("div");
-            toast.className = "undo-toast";
-            toast.id = "imageUndoToast";
-            document.body.appendChild(toast);
-        }
-        const safeName = document.createElement("div");
-        safeName.textContent = name;
-        toast.innerHTML = `
-            <span>Removed "<strong>${safeName.innerHTML}</strong>"</span>
-            <button type="button" class="btn-undo-action" id="imageUndoActionBtn">Undo ↺</button>
-        `;
-        toast.classList.add("is-visible");
-
-        if (undoToastTimer) clearTimeout(undoToastTimer);
-
-        const undoBtn = toast.querySelector("#imageUndoActionBtn");
-        if (undoBtn) {
-            undoBtn.onclick = function () {
-                onUndo();
-                toast.classList.remove("is-visible");
-            };
-        }
-
-        undoToastTimer = setTimeout(() => {
-            toast.classList.remove("is-visible");
-        }, 5000);
-    }
 
     function setStatus(message, isError = false) {
         status.textContent = message;
@@ -71,9 +38,8 @@ document.addEventListener("DOMContentLoaded", () => {
         let totalSize = 0;
 
         for (const file of files) {
-            const isImage = file.type.startsWith("image/") || ALLOWED_TYPES.includes(file.type) || /\.(jpe?g|png|webp|heic|heif|mpo)$/i.test(file.name);
-            if (!isImage) {
-                return `${file.name}: select a JPG, PNG, WEBP, or HEIC image.`;
+            if (!ALLOWED_TYPES.includes(file.type)) {
+                return `${file.name}: select a JPG, JPEG, or PNG image.`;
             }
 
             if (file.size === 0) {
@@ -81,27 +47,24 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             if (file.size > MAX_FILE_SIZE) {
-                return `${file.name} exceeds the 20 MB limit.`;
+                return `${file.name} exceeds the 10 MB limit.`;
             }
 
             totalSize += file.size;
         }
 
         if (totalSize > MAX_TOTAL_SIZE) {
-            return "Your images must total 80 MB or less.";
+            return "Your images must total 40 MB or less.";
         }
 
         return "";
     }
 
     function syncInputFiles() {
-        try {
-            const transfer = new DataTransfer();
-            selectedFiles.forEach((file) => transfer.items.add(file));
-            input.files = transfer.files;
-        } catch (err) {
-            console.warn("DataTransfer sync fallback:", err);
-        }
+        const transfer = new DataTransfer();
+
+        selectedFiles.forEach((file) => transfer.items.add(file));
+        input.files = transfer.files;
     }
 
     function renderImages() {
@@ -114,15 +77,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const card = document.createElement("article");
             card.className = "image-preview-card";
-            card.draggable = true;
-            card.dataset.index = index;
-
-            // Large Touch Drag Handle
-            const dragHandle = document.createElement("div");
-            dragHandle.className = "drag-handle-touch";
-            dragHandle.title = "Drag to reorder";
-            dragHandle.setAttribute("aria-label", "Drag to reorder");
-            dragHandle.textContent = "⋮⋮";
 
             const image = document.createElement("img");
             image.src = url;
@@ -170,38 +124,7 @@ document.addEventListener("DOMContentLoaded", () => {
             remove.addEventListener("click", () => removeImage(index));
 
             controls.append(moveUp, moveDown, remove);
-            card.append(dragHandle, image, details, controls);
-
-            // Drag and drop reordering
-            card.addEventListener("dragstart", () => {
-                draggedImageIndex = index;
-                card.classList.add("dragging");
-            });
-
-            card.addEventListener("dragover", (e) => {
-                e.preventDefault();
-                card.classList.add("drag-over");
-            });
-
-            card.addEventListener("dragleave", () => {
-                card.classList.remove("drag-over");
-            });
-
-            card.addEventListener("drop", (e) => {
-                e.preventDefault();
-                card.classList.remove("drag-over");
-                if (draggedImageIndex === null || draggedImageIndex === index) return;
-                const moved = selectedFiles.splice(draggedImageIndex, 1)[0];
-                selectedFiles.splice(index, 0, moved);
-                renderImages();
-                setStatus("Image sequence reordered.");
-            });
-
-            card.addEventListener("dragend", () => {
-                draggedImageIndex = null;
-                renderImages();
-            });
-
+            card.append(image, details, controls);
             grid.append(card);
         });
 
@@ -210,10 +133,6 @@ document.addEventListener("DOMContentLoaded", () => {
         emptyState.hidden = count !== 0;
         grid.hidden = count === 0;
         convertButton.disabled = count === 0;
-
-        if (window.setMakeitDocStep) {
-            window.setMakeitDocStep(count > 0 ? 2 : 1);
-        }
 
         syncInputFiles();
     }
@@ -239,17 +158,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function removeImage(index) {
-        const removed = selectedFiles[index];
         selectedFiles.splice(index, 1);
         renderImages();
         setStatus("Image removed.");
-        if (removed) {
-            showImageUndoToast(removed.name, () => {
-                selectedFiles.splice(index, 0, removed);
-                renderImages();
-                setStatus("Image restored.");
-            });
-        }
     }
 
     function moveImage(index, direction) {
@@ -264,29 +175,9 @@ document.addEventListener("DOMContentLoaded", () => {
         setStatus("Image order updated.");
     }
 
-    input.addEventListener("click", () => {
-        input.value = "";
-    });
-
     input.addEventListener("change", () => {
-        if (input.files && input.files.length > 0) {
-            addFiles([...input.files]);
-        }
+        addFiles([...input.files]);
     });
-
-    const cameraInput = document.getElementById("cameraInput");
-    if (cameraInput) {
-        cameraInput.addEventListener("click", () => {
-            cameraInput.value = "";
-        });
-
-        cameraInput.addEventListener("change", () => {
-            if (cameraInput.files && cameraInput.files.length > 0) {
-                addFiles([...cameraInput.files]);
-                cameraInput.value = "";
-            }
-        });
-    }
 
     ["dragenter", "dragover"].forEach((eventName) => {
         dropZone.addEventListener(eventName, (event) => {
@@ -317,10 +208,8 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        setTimeout(() => {
-            convertButton.disabled = true;
-            buttonText.textContent = "Generating PDF...";
-        }, 50);
+        convertButton.disabled = true;
+        buttonText.textContent = "Generating PDF...";
         setStatus("Uploading images and generating your PDF...");
     });
 

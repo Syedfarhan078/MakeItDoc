@@ -72,7 +72,6 @@ document.addEventListener("DOMContentLoaded", () => {
     // ==========================================
     const sidebar = document.getElementById("sidebar");
     const menuToggle = document.getElementById("menuToggle");
-    const tabNavTools = document.getElementById("tabNavTools");
     const sidebarBackdrop = document.getElementById("sidebarBackdrop");
 
     function openSidebar() {
@@ -80,7 +79,6 @@ document.addEventListener("DOMContentLoaded", () => {
         sidebar.classList.add("is-open");
         if (sidebarBackdrop) sidebarBackdrop.classList.add("is-active");
         if (menuToggle) menuToggle.setAttribute("aria-expanded", "true");
-        if (tabNavTools) tabNavTools.classList.add("active");
         document.body.style.overflow = "hidden";
     }
 
@@ -89,21 +87,11 @@ document.addEventListener("DOMContentLoaded", () => {
         sidebar.classList.remove("is-open");
         if (sidebarBackdrop) sidebarBackdrop.classList.remove("is-active");
         if (menuToggle) menuToggle.setAttribute("aria-expanded", "false");
-        if (tabNavTools) tabNavTools.classList.remove("active");
         document.body.style.overflow = "";
     }
 
     if (menuToggle) {
         menuToggle.addEventListener("click", () => {
-            const isOpen = sidebar && sidebar.classList.contains("is-open");
-            if (isOpen) closeSidebar();
-            else openSidebar();
-        });
-    }
-
-    if (tabNavTools) {
-        tabNavTools.addEventListener("click", (e) => {
-            e.preventDefault();
             const isOpen = sidebar && sidebar.classList.contains("is-open");
             if (isOpen) closeSidebar();
             else openSidebar();
@@ -774,609 +762,70 @@ document.addEventListener("DOMContentLoaded", () => {
     renderQuickToolsStrip();
 
     // ==========================================
-    // 8. WORLD-CLASS STEPPER, PROGRESS LOADER & SUCCESS PIPELINE
+    // 8. MINIMALIST PROCESSING OVERLAY & INLINE SPINNERS
     // ==========================================
     const loadingOverlay = document.getElementById("globalLoadingOverlay");
     const loadingTitle = document.getElementById("loadingTitle");
     const loadingSubtitle = document.getElementById("loadingSubtitle");
-    const loadingProgressBar = document.getElementById("loadingProgressBar");
-    const loadingProgressPercent = document.getElementById("loadingProgressPercent");
-    const loadingProgressStatus = document.getElementById("loadingProgressStatus");
-    const loadingStageText = document.getElementById("loadingStageText");
-    const loadingCancelBtn = document.getElementById("loadingCancelBtn");
 
-    let activeProgressTimer = null;
-    let activeAbortController = null;
-
-    // --- 8A. TOOL STEPPER (Upload -> Configure -> Process -> Download) ---
-    function initToolStepper() {
-        const toolWrap = document.querySelector(".tool-page-wrap, .image-pdf-page, .word-tool");
-        if (!toolWrap) return;
-        if (document.getElementById("toolStepper")) return;
-
-        const stepper = document.createElement("nav");
-        stepper.className = "tool-stepper";
-        stepper.id = "toolStepper";
-        stepper.setAttribute("aria-label", "Process steps");
-        stepper.innerHTML = `
-            <div class="step-item active" data-step="1">
-                <div class="step-badge">
-                    <span class="step-num">1</span>
-                    <span class="step-check" aria-hidden="true">✓</span>
-                </div>
-                <span class="step-label">Upload</span>
-            </div>
-            <div class="step-line" data-line="1"></div>
-            <div class="step-item" data-step="2">
-                <div class="step-badge">
-                    <span class="step-num">2</span>
-                    <span class="step-check" aria-hidden="true">✓</span>
-                </div>
-                <span class="step-label">Configure</span>
-            </div>
-            <div class="step-line" data-line="2"></div>
-            <div class="step-item" data-step="3">
-                <div class="step-badge">
-                    <span class="step-num">3</span>
-                    <span class="step-check" aria-hidden="true">✓</span>
-                </div>
-                <span class="step-label">Process</span>
-            </div>
-            <div class="step-line" data-line="3"></div>
-            <div class="step-item" data-step="4">
-                <div class="step-badge">
-                    <span class="step-num">4</span>
-                    <span class="step-check" aria-hidden="true">✓</span>
-                </div>
-                <span class="step-label">Download</span>
-            </div>
-        `;
-
-        const header = toolWrap.querySelector(".tool-page-header");
-        if (header && header.nextSibling) {
-            toolWrap.insertBefore(stepper, header.nextSibling);
-        } else {
-            toolWrap.prepend(stepper);
-        }
-    }
-
-    window.setMakeitDocStep = function (currentStep) {
-        const stepper = document.getElementById("toolStepper");
-        if (!stepper) return;
-
-        for (let i = 1; i <= 4; i++) {
-            const item = stepper.querySelector(`[data-step="${i}"]`);
-            const line = stepper.querySelector(`[data-line="${i}"]`);
-
-            if (item) {
-                item.classList.remove("active", "completed");
-                if (i < currentStep) {
-                    item.classList.add("completed");
-                } else if (i === currentStep) {
-                    item.classList.add("active");
-                }
-            }
-            if (line) {
-                line.classList.toggle("completed", i < currentStep);
-            }
-        }
-    };
-
-    initToolStepper();
-
-    // Listen to file inputs across tool pages to automatically advance Step 1 -> Step 2
-    const toolFileInputs = document.querySelectorAll("input[type='file']");
-    toolFileInputs.forEach(input => {
-        input.addEventListener("change", function () {
-            if (this.files && this.files.length > 0) {
-                window.setMakeitDocStep(2);
-            } else {
-                window.setMakeitDocStep(1);
-            }
-        });
-    });
-
-    // --- 8B. WORLD-CLASS LASER SCANNER & REAL PROGRESS LOADER ---
-    window.showMakeitDocLoader = function (title, subtitle, onCancel) {
+    window.showMakeitDocLoader = function (title, subtitle) {
         if (!loadingOverlay) return;
-
         if (loadingTitle && title) loadingTitle.textContent = title;
         if (loadingSubtitle && subtitle) loadingSubtitle.textContent = subtitle;
-
-        let currentProgress = 8;
-        if (loadingProgressBar) loadingProgressBar.style.width = "8%";
-        if (loadingProgressPercent) loadingProgressPercent.textContent = "8%";
-        if (loadingStageText) loadingStageText.textContent = "Uploading document stream...";
-        if (loadingProgressStatus) loadingProgressStatus.textContent = "Encrypted session";
-
-        if (activeProgressTimer) clearInterval(activeProgressTimer);
-
-        const stages = [
-            { threshold: 28, text: "Uploading document stream...", status: "Transferring" },
-            { threshold: 55, text: "Analyzing document layout & fonts...", status: "Processing" },
-            { threshold: 82, text: "Applying transformations & stream compression...", status: "Optimizing" },
-            { threshold: 96, text: "Finalizing and packaging document...", status: "Packaging" }
-        ];
-
-        // Smooth progress animation that keeps running continuously until completion!
-        activeProgressTimer = setInterval(() => {
-            if (currentProgress < 95) {
-                const step = currentProgress < 30 ? 3 : (currentProgress < 75 ? 2 : 1);
-                currentProgress += step;
-                if (loadingProgressBar) loadingProgressBar.style.width = `${currentProgress}%`;
-                if (loadingProgressPercent) loadingProgressPercent.textContent = `${currentProgress}%`;
-
-                const matchedStage = stages.find(s => currentProgress <= s.threshold) || stages[stages.length - 1];
-                if (loadingStageText) loadingStageText.textContent = matchedStage.text;
-                if (loadingProgressStatus) loadingProgressStatus.textContent = matchedStage.status;
-            }
-        }, 160);
-
-        if (loadingCancelBtn) {
-            loadingCancelBtn.onclick = function () {
-                if (onCancel) onCancel();
-                window.hideMakeitDocLoader();
-                window.setMakeitDocStep(2);
-            };
-        }
-
         loadingOverlay.classList.add("is-active");
     };
 
-    window.completeMakeitDocLoader = function () {
-        if (activeProgressTimer) {
-            clearInterval(activeProgressTimer);
-            activeProgressTimer = null;
-        }
-
-        if (loadingProgressBar) loadingProgressBar.style.width = "100%";
-        if (loadingProgressPercent) loadingProgressPercent.textContent = "100%";
-        if (loadingStageText) loadingStageText.textContent = "Complete! Ready to download";
-        if (loadingProgressStatus) loadingProgressStatus.textContent = "Done";
-
-        setTimeout(() => {
-            window.hideMakeitDocLoader();
-        }, 360);
-    };
-
     window.hideMakeitDocLoader = function () {
-        if (activeProgressTimer) {
-            clearInterval(activeProgressTimer);
-            activeProgressTimer = null;
-        }
-        if (loadingOverlay) loadingOverlay.classList.remove("is-active");
+        if (!loadingOverlay) return;
+        loadingOverlay.classList.remove("is-active");
     };
 
-    // --- 8C. PDF THUMBNAIL GENERATOR (Page 1 Canvas Preview) ---
-    window.renderPdfThumbnail = async function (file, canvasElement, targetWidth = 80) {
-        if (!window.pdfjsLib || !canvasElement) return null;
-        try {
-            const buffer = await file.arrayBuffer();
-            const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
-            const page = await pdf.getPage(1);
-            const viewport = page.getViewport({ scale: 1 });
-            const scale = targetWidth / viewport.width;
-            const scaledViewport = page.getViewport({ scale });
-
-            canvasElement.width = scaledViewport.width;
-            canvasElement.height = scaledViewport.height;
-
-            const ctx = canvasElement.getContext("2d");
-            await page.render({ canvasContext: ctx, viewport: scaledViewport }).promise;
-            canvasElement.style.display = "block";
-            return pdf.numPages;
-        } catch (err) {
-            return null;
-        }
-    };
-
-    // --- 8D. ASYNCHRONOUS FORM SUBMISSION & SUCCESS STATE PIPELINE ---
-    function formatFileSize(bytes) {
-        if (!bytes || bytes <= 0) return "0 KB";
-        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-    }
-
-    function renderToolSuccessPanel(form, blob, filename, originalTotalSize, isCompress = false) {
-        const mainPanel = form.closest(".tool-main-panel");
-        if (!mainPanel) return;
-
-        // Hide the form during success view
-        form.style.display = "none";
-
-        // Remove any prior success panels
-        const existingPanel = mainPanel.querySelector(".tool-success-panel");
-        if (existingPanel) existingPanel.remove();
-
-        const successPanel = document.createElement("div");
-        successPanel.className = "tool-success-panel";
-
-        const blobUrl = URL.createObjectURL(blob);
-        const newSize = blob.size;
-        let savingsPercent = 0;
-        if (originalTotalSize > 0 && newSize < originalTotalSize) {
-            savingsPercent = Math.round((1 - (newSize / originalTotalSize)) * 100);
-        }
-
-        let metricsHtml = "";
-        if (isCompress && savingsPercent > 0) {
-            metricsHtml = `
-                <div class="before-after-metrics">
-                    <div class="metric-col">
-                        <span class="metric-label">ORIGINAL SIZE</span>
-                        <strong class="metric-val">${formatFileSize(originalTotalSize)}</strong>
-                    </div>
-                    <div class="metric-arrow">→</div>
-                    <div class="metric-col highlight">
-                        <span class="metric-label">NEW SIZE</span>
-                        <strong class="metric-val">${formatFileSize(newSize)}</strong>
-                    </div>
-                    <div class="metric-savings-badge">-${savingsPercent}% SAVED</div>
-                </div>
-            `;
-        } else {
-            metricsHtml = `
-                <div class="before-after-metrics">
-                    <div class="metric-col">
-                        <span class="metric-label">PROCESSED FILE</span>
-                        <strong class="metric-val">${escapeHtml(filename)}</strong>
-                    </div>
-                    <div class="metric-col highlight">
-                        <span class="metric-label">FILE SIZE</span>
-                        <strong class="metric-val">${formatFileSize(newSize)}</strong>
-                    </div>
-                </div>
-            `;
-        }
-
-        successPanel.innerHTML = `
-            <div class="success-check-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-            </div>
-            <h2>Processing Complete!</h2>
-            <p class="success-desc">Your document was processed successfully with zero server retention.</p>
-
-            ${metricsHtml}
-
-            <div class="success-action-buttons">
-                <a href="${blobUrl}" download="${escapeHtml(filename)}" class="btn-download-primary" id="successDownloadBtn">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>Download File Again</span>
-                </a>
-                <button type="button" class="btn-reset-secondary" id="successResetBtn">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-                    </svg>
-                    <span>Process Another File</span>
-                </button>
-            </div>
-
-            <div class="workflow-send-strip">
-                <span class="workflow-label">SEND TO ANOTHER TOOL:</span>
-                <button type="button" class="workflow-chip" data-target-url="/tools/compress-pdf/">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/></svg>
-                    <span>Compress PDF</span>
-                </button>
-                <button type="button" class="workflow-chip" data-target-url="/tools/merge-pdf/">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></svg>
-                    <span>Merge with another</span>
-                </button>
-                <button type="button" class="workflow-chip" data-target-url="/tools/protect-pdf/">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                    <span>Protect with Password</span>
-                </button>
-                <button type="button" class="workflow-chip" data-target-url="/tools/split-pdf/">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><line x1="16" y1="3" x2="16" y2="21"/><line x1="8" y1="3" x2="8" y2="21"/></svg>
-                    <span>Split Pages</span>
-                </button>
-            </div>
-        `;
-
-        mainPanel.insertBefore(successPanel, mainPanel.firstChild);
-
-        // Bind Reset Button
-        const resetBtn = successPanel.querySelector("#successResetBtn");
-        if (resetBtn) {
-            resetBtn.addEventListener("click", () => {
-                successPanel.remove();
-                form.reset();
-                form.style.display = "";
-                window.setMakeitDocStep(1);
-
-                // Reset file names and buttons
-                const fileNameDisplay = form.querySelector(".word-file-name, #fileName");
-                if (fileNameDisplay) fileNameDisplay.textContent = "No file selected";
-                const submitBtn = form.querySelector("button[type='submit'], input[type='submit']");
-                if (submitBtn) {
-                    submitBtn.disabled = true;
-                    submitBtn.textContent = submitBtn.dataset.originalText || submitBtn.textContent;
-                }
-                const fileItems = document.getElementById("fileItems");
-                if (fileItems) fileItems.innerHTML = "";
-                const fileList = document.getElementById("fileList");
-                if (fileList) fileList.classList.remove("visible");
-            });
-        }
-
-        // Bind Workflow Send to Another Tool Chips
-        const workflowChips = successPanel.querySelectorAll(".workflow-chip");
-        workflowChips.forEach(chip => {
-            chip.addEventListener("click", async () => {
-                const targetUrl = chip.dataset.targetUrl;
-                if (!targetUrl) return;
-
-                // Bridge this generated file into sessionStorage
-                try {
-                    const reader = new FileReader();
-                    reader.onload = function () {
-                        try {
-                            sessionStorage.setItem("makeitdoc_staged_file", reader.result);
-                            sessionStorage.setItem("makeitdoc_staged_name", filename);
-                            window.location.href = targetUrl;
-                        } catch (e) {
-                            window.location.href = targetUrl;
-                        }
-                    };
-                    reader.readAsDataURL(blob);
-                } catch (e) {
-                    window.location.href = targetUrl;
-                }
-            });
+    if (loadingOverlay) {
+        loadingOverlay.addEventListener("click", (e) => {
+            if (e.target === loadingOverlay) {
+                window.hideMakeitDocLoader();
+            }
         });
     }
 
-    // Intercept tool form submissions for seamless AJAX execution
-    const allToolForms = document.querySelectorAll("form");
-    allToolForms.forEach(form => {
-        if (form.id === "notesForm" || form.id === "searchForm" || form.getAttribute("action")?.includes("admin")) return;
+    // Auto-hook tool form submissions
+    const forms = document.querySelectorAll("form");
+    forms.forEach(form => {
+        if (form.id === "notesForm") return;
 
-        form.addEventListener("submit", async function (event) {
-            event.preventDefault();
-
+        form.addEventListener("submit", function () {
             const submitBtn = this.querySelector("button[type='submit'], input[type='submit']");
-            if (submitBtn) {
-                submitBtn.dataset.originalText = submitBtn.textContent;
+            if (submitBtn && !submitBtn.disabled) {
+                if (!submitBtn.querySelector(".btn-spinner")) {
+                    const sp = document.createElement("span");
+                    sp.className = "btn-spinner";
+                    sp.setAttribute("aria-hidden", "true");
+                    submitBtn.prepend(sp);
+                }
                 submitBtn.disabled = true;
             }
 
-            // Calculate initial file sizes for before/after comparison
-            let originalTotalSize = 0;
-            const fileInputs = form.querySelectorAll("input[type='file']");
-            fileInputs.forEach(fi => {
-                if (fi.files) {
-                    Array.from(fi.files).forEach(f => { originalTotalSize += f.size; });
-                }
-            });
-
-            // Set stepper to Step 3: Process
-            window.setMakeitDocStep(3);
-
-            let actionTitle = "Processing Document...";
+            let actionText = "Processing Document...";
             const h1 = document.querySelector("h1");
-            if (h1) actionTitle = `${h1.textContent.trim()} in progress...`;
-
-            activeAbortController = new AbortController();
+            if (h1) {
+                actionText = `${h1.textContent.trim()} in progress...`;
+            }
 
             window.showMakeitDocLoader(
-                actionTitle,
-                "MakeitDoc is securely processing your file entirely in memory.",
-                () => {
-                    if (activeAbortController) activeAbortController.abort();
-                    if (submitBtn) submitBtn.disabled = false;
-                }
+                actionText,
+                "MakeitDoc is securely processing your document."
             );
 
-            try {
-                const formData = new FormData(form);
-                const response = await fetch(form.action || window.location.href, {
-                    method: "POST",
-                    body: formData,
-                    signal: activeAbortController.signal,
-                });
-
-                const contentType = response.headers.get("content-type") || "";
-
-                if (response.ok && (
-                    contentType.includes("application/pdf") ||
-                    contentType.includes("application/zip") ||
-                    contentType.includes("application/vnd.openxmlformats") ||
-                    contentType.includes("application/octet-stream")
-                )) {
-                    // Extract filename from Content-Disposition header
-                    let filename = "MakeitDoc-document.pdf";
-                    const disposition = response.headers.get("content-disposition");
-                    if (disposition && disposition.includes("filename=")) {
-                        const match = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
-                        if (match && match[1]) filename = decodeURIComponent(match[1].trim());
-                    }
-
-                    const blob = await response.blob();
-
-                    // Advance Stepper to Step 4: Download
-                    window.setMakeitDocStep(4);
-                    window.completeMakeitDocLoader();
-
-                    // Auto-trigger browser download
-                    const dlUrl = URL.createObjectURL(blob);
-                    const tempLink = document.createElement("a");
-                    tempLink.href = dlUrl;
-                    tempLink.download = filename;
-                    document.body.appendChild(tempLink);
-                    tempLink.click();
-                    setTimeout(() => tempLink.remove(), 1000);
-
-                    // Check if current page is compress PDF
-                    const isCompress = window.location.pathname.includes("compress-pdf");
-
-                    // Render prominent Success Panel with Before/After metrics
-                    renderToolSuccessPanel(form, blob, filename, originalTotalSize, isCompress);
-
-                } else {
-                    // Response is HTML (e.g. form error or validation failure)
-                    const htmlText = await response.text();
-                    window.hideMakeitDocLoader();
-                    window.setMakeitDocStep(2);
-
-                    if (submitBtn) submitBtn.disabled = false;
-
-                    // Extract error message from response
-                    const parser = new DOMParser();
-                    const doc = parser.parseFromString(htmlText, "text/html");
-                    const errorEl = doc.querySelector(".word-error, #clientError, [role='alert']");
-                    const errorMsg = errorEl ? errorEl.textContent.trim().replace(/^!/, '').trim() : "Unable to process document. Please check your file and settings.";
-
-                    const clientError = document.getElementById("clientError") || form.querySelector(".word-error");
-                    if (clientError) {
-                        clientError.innerHTML = `<span class="error-symbol">!</span><span>${escapeHtml(errorMsg)}</span>`;
-                        clientError.style.display = "flex";
-                        clientError.scrollIntoView({ behavior: "smooth", block: "center" });
-                    }
+            // Safety timeout to reset buttons if download initiates without full reload
+            setTimeout(() => {
+                window.hideMakeitDocLoader();
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    const sp = submitBtn.querySelector(".btn-spinner");
+                    if (sp) sp.remove();
                 }
-
-            } catch (err) {
-                if (err.name === "AbortError") {
-                    window.hideMakeitDocLoader();
-                    window.setMakeitDocStep(2);
-                } else {
-                    window.hideMakeitDocLoader();
-                    window.setMakeitDocStep(2);
-                    const clientError = document.getElementById("clientError") || form.querySelector(".word-error");
-                    if (clientError) {
-                        clientError.innerHTML = `<span class="error-symbol">!</span><span>Network error while processing file. Please check your internet connection and try again.</span>`;
-                        clientError.style.display = "flex";
-                    }
-                }
-                if (submitBtn) submitBtn.disabled = false;
-            }
+            }, 6000);
         });
     });
-
-    // ==========================================
-    // 9. MOBILE SEARCH MODAL & TOUCH TRIGGER
-    // ==========================================
-    const searchTouchTrigger = document.getElementById("searchTouchTrigger");
-    if (searchTouchTrigger && searchInput) {
-        searchTouchTrigger.addEventListener("click", () => {
-            searchInput.focus();
-            searchInput.scrollIntoView({ behavior: "smooth", block: "center" });
-        });
-    }
-
-    const tabNavSearch = document.getElementById("tabNavSearch");
-    const mobileSearchModal = document.getElementById("mobileSearchModal");
-    const mobileSearchBackdrop = document.getElementById("mobileSearchBackdrop");
-    const mobileSearchInput = document.getElementById("mobileSearchInput");
-    const mobileSearchCancel = document.getElementById("mobileSearchCancel");
-    const mobileSearchClear = document.getElementById("mobileSearchClear");
-    const mobileSearchResults = document.getElementById("mobileSearchResults");
-
-    const ALL_STUDIO_TOOLS = [
-        { name: "Merge PDF", slug: "merge-pdf", desc: "Combine multiple PDF documents in custom order", url: "/tools/merge-pdf/", category: "PDF Suite" },
-        { name: "Compress PDF", slug: "compress-pdf", desc: "Reduce PDF file size while preserving text clarity", url: "/tools/compress-pdf/", category: "PDF Suite" },
-        { name: "Split PDF", slug: "split-pdf", desc: "Extract specific page ranges or burst into a zip", url: "/tools/split-pdf/", category: "PDF Suite" },
-        { name: "Rotate PDF", slug: "rotate-pdf", desc: "Permanently rotate pages 90° or 180° clockwise", url: "/tools/rotate-pdf/", category: "PDF Suite" },
-        { name: "Protect PDF", slug: "protect-pdf", desc: "Encrypt PDF with AES-256 password protection", url: "/tools/protect-pdf/", category: "PDF Suite" },
-        { name: "Word to PDF", slug: "word-to-pdf", desc: "Convert Word (.docx) to standardized PDF", url: "/tools/word-to-pdf/", category: "Conversions" },
-        { name: "PDF to Word", slug: "pdf-to-word", desc: "Extract PDF pages into editable Word document", url: "/tools/pdf-to-word/", category: "Conversions" },
-        { name: "Image to PDF", slug: "image-to-pdf", desc: "Combine photos or camera scans into a PDF", url: "/tools/image-to-pdf/", category: "Conversions" },
-        { name: "Quick Notes", slug: "quick-notes", desc: "Scratchpad whiteboard with canvas sketches & export", url: "/tools/notes/", category: "Creative Studio" },
-        { name: "Image Editor", slug: "image-editor", desc: "Crop, resize, rotate, filter, and annotate images", url: "/tools/image-editor/", category: "Creative Studio" },
-        { name: "Collage Maker", slug: "collage-maker", desc: "Compose photos into customizable grid collages", url: "/tools/collage-maker/", category: "Creative Studio" }
-    ];
-
-    function openMobileSearch() {
-        if (!mobileSearchModal) return;
-        mobileSearchModal.classList.add("is-active");
-        document.body.style.overflow = "hidden";
-        renderMobileSearchResults(mobileSearchInput ? mobileSearchInput.value : "");
-        if (mobileSearchInput) {
-            setTimeout(() => mobileSearchInput.focus(), 100);
-        }
-    }
-
-    function closeMobileSearch() {
-        if (!mobileSearchModal) return;
-        mobileSearchModal.classList.remove("is-active");
-        document.body.style.overflow = "";
-    }
-
-    function renderMobileSearchResults(query) {
-        if (!mobileSearchResults) return;
-        const q = (query || "").trim().toLowerCase();
-        const matched = q
-            ? ALL_STUDIO_TOOLS.filter(t => t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))
-            : ALL_STUDIO_TOOLS;
-
-        if (matched.length === 0) {
-            mobileSearchResults.innerHTML = `
-                <div class="mobile-search-empty">
-                    <p>No tools found matching "${escapeHtml(query)}".</p>
-                </div>
-            `;
-            return;
-        }
-
-        mobileSearchResults.innerHTML = matched.map(tool => `
-            <a href="${tool.url}" class="mobile-search-item">
-                <div class="search-item-info">
-                    <span class="search-item-name">${escapeHtml(tool.name)}</span>
-                    <span class="search-item-desc">${escapeHtml(tool.desc)}</span>
-                </div>
-                <span class="search-item-badge">${escapeHtml(tool.category)}</span>
-            </a>
-        `).join("");
-    }
-
-    if (tabNavSearch) {
-        tabNavSearch.addEventListener("click", () => {
-            if (searchInput && window.location.pathname === "/") {
-                searchInput.focus();
-                searchInput.scrollIntoView({ behavior: "smooth", block: "center" });
-            } else {
-                openMobileSearch();
-            }
-        });
-    }
-
-    if (mobileSearchInput) {
-        mobileSearchInput.addEventListener("input", (e) => {
-            renderMobileSearchResults(e.target.value);
-        });
-    }
-
-    if (mobileSearchClear && mobileSearchInput) {
-        mobileSearchClear.addEventListener("click", () => {
-            mobileSearchInput.value = "";
-            renderMobileSearchResults("");
-            mobileSearchInput.focus();
-        });
-    }
-
-    if (mobileSearchCancel) {
-        mobileSearchCancel.addEventListener("click", closeMobileSearch);
-    }
-
-    if (mobileSearchBackdrop) {
-        mobileSearchBackdrop.addEventListener("click", closeMobileSearch);
-    }
-
-    // ==========================================
-    // 10. PWA SERVICE WORKER REGISTRATION
-    // ==========================================
-    if ("serviceWorker" in navigator) {
-        window.addEventListener("load", () => {
-            navigator.serviceWorker.register("/sw.js")
-                .then((registration) => {
-                    // Registered successfully
-                })
-                .catch((error) => {
-                    console.warn("ServiceWorker registration failed:", error);
-                });
-        });
-    }
 
 });
