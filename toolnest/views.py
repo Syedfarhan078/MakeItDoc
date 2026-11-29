@@ -3,13 +3,18 @@ import os
 import shutil
 import subprocess
 import tempfile
+import warnings
 import zipfile
-import docx
-import pymupdf
-from pdf2docx import Converter
-
-from pathlib import Path
 from io import BytesIO
+from pathlib import Path
+
+import docx
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml.ns import qn
+from docx.table import Table
+from docx.text.paragraph import Paragraph
+from pdf2docx import Converter
+import pymupdf
 
 from django.shortcuts import render
 from django.http import Http404, HttpResponse, FileResponse
@@ -21,7 +26,6 @@ from PIL import (
     ImageOps, 
     UnidentifiedImageError,
 )
-import warnings
 
 
 Image.MAX_IMAGE_PIXELS = 25_000_000
@@ -473,71 +477,252 @@ def validate_pdf_for_word(file_path):
     except (pymupdf.FileDataError, RuntimeError):
         pass
 
+def _parse_border_element(border_el):
+    """
+    Extracts CSS border definition from an OpenXML border element (<w:top>, <w:bottom>, etc.).
+    Returns e.g. "1px solid #cbd5e1" or "none" or None.
+    """
+    if border_el is None:
+        return None
+    val = border_el.get(qn('w:val'), 'single')
+    if val in ('none', 'nil'):
+        return 'none'
+
+    sz = border_el.get(qn('w:sz'), '4')
+    try:
+        width_pt = max(0.75, float(sz) / 8.0)
+    except (ValueError, TypeError):
+        width_pt = 1.0
+
+    if val in ('dashed', 'dashSmallGap', 'dashDot', 'dashDotStroked'):
+        style = 'dashed'
+    elif val in ('dotted',):
+        style = 'dotted'
+    elif val in ('double',):
+        style = 'double'
+    else:
+        style = 'solid'
+
+    color = border_el.get(qn('w:color'), 'auto')
+    if color and color.lower() != 'auto' and len(color) == 6:
+        color_css = f"#{color}"
+    else:
+        color_css = '#94a3b8'
+
+    return f"{width_pt:.1f}pt {style} {color_css}"
+
+
+def _get_cell_shading(cell):
+    """
+    Extracts cell background color from <w:shd>.
+    Returns hex color like "#dbeafe" or None.
+    """
+    try:
+        tcPr = cell._tc.get_or_add_tcPr()
+        shd = tcPr.find(qn('w:shd'))
+        if shd is not None:
+            fill = shd.get(qn('w:fill'))
+            if fill and fill.lower() not in ('auto', 'none', 'clear', 'ffffff') and len(fill) == 6:
+                return f"#{fill}"
+    except Exception:
+        pass
+    return None
+
+
+def _get_cell_borders(cell):
+    """
+    Extracts cell borders from <w:tcBorders>.
+    Returns dict of CSS border strings {'top': ..., 'bottom': ..., 'left': ..., 'right': ...}
+    """
+    borders = {}
+    try:
+        tcPr = cell._tc.get_or_add_tcPr()
+        tcBorders = tcPr.find(qn('w:tcBorders'))
+        if tcBorders is not None:
+            for side in ('top', 'bottom', 'left', 'right'):
+                el = tcBorders.find(qn(f'w:{side}'))
+                css = _parse_border_element(el)
+                if css:
+                    borders[side] = css
+    except Exception:
+        pass
+    return borders
+
+
+def _get_table_column_widths(table):
+    """
+    Extracts column percentage widths from <w:tblGrid>.
+    """
+    try:
+        tblGrid = table._tbl.tblGrid
+        if tblGrid is not None:
+            gridCols = tblGrid.findall(qn('w:gridCol'))
+            if gridCols:
+                widths = []
+                for gc in gridCols:
+                    w = gc.get(qn('w:w'))
+                    widths.append(int(w) if w and w.isdigit() else 1000)
+                total = sum(widths)
+                if total > 0:
+                    return [round((w / total) * 100, 1) for w in widths]
+    except Exception:
+        pass
+    return None
+
+
+def _render_paragraph_to_html(p):
+    """
+    Renders a docx Paragraph to clean HTML with styling (bold, italic, colors, alignment, lists).
+    """
+    raw_text = p.text.strip()
+    if not raw_text:
+        return '<p style="margin: 0 0 4pt; font-size: 11pt; line-height: 1.4;">&nbsp;</p>'
+
+    style_name = (p.style.name or "").lower()
+    tag = "p"
+    if "heading 1" in style_name or "title" in style_name:
+        tag = "h1"
+    elif "heading 2" in style_name:
+        tag = "h2"
+    elif "heading 3" in style_name:
+        tag = "h3"
+    elif "heading 4" in style_name:
+        tag = "h4"
+
+    align_style = ""
+    if p.alignment == WD_ALIGN_PARAGRAPH.CENTER:
+        align_style = "text-align: center;"
+    elif p.alignment == WD_ALIGN_PARAGRAPH.RIGHT:
+        align_style = "text-align: right;"
+    elif p.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY:
+        align_style = "text-align: justify;"
+
+    runs_html = []
+    for run in p.runs:
+        t = html.escape(run.text)
+        if not t:
+            continue
+        run_styles = []
+        if run.font.color and run.font.color.rgb:
+            run_styles.append(f"color: #{run.font.color.rgb};")
+        if run.font.size and hasattr(run.font.size, 'pt'):
+            run_styles.append(f"font-size: {run.font.size.pt:.1f}pt;")
+
+        style_attr = f' style="{" ".join(run_styles)}"' if run_styles else ""
+        if style_attr:
+            t = f'<span{style_attr}>{t}</span>'
+
+        if run.bold:
+            t = f"<b>{t}</b>"
+        if run.italic:
+            t = f"<i>{t}</i>"
+        if run.underline:
+            t = f"<u>{t}</u>"
+
+        runs_html.append(t)
+
+    inner = "".join(runs_html) if runs_html else html.escape(p.text)
+
+    is_list = "list" in style_name or "bullet" in style_name
+    if is_list:
+        inner = f"&bull;&nbsp; {inner}"
+        align_style += " margin-left: 14pt; text-indent: -10pt;"
+
+    style_tag = f' style="{align_style.strip()}"' if align_style.strip() else ""
+    return f"<{tag}{style_tag}>{inner}</{tag}>"
+
+
 def docx_to_pdf_fallback(input_path, output_path):
     """
     Pure-Python in-memory DOCX to PDF converter using python-docx and PyMuPDF Story.
-    Requires no external binaries (LibreOffice or AbiWord), completing in <0.2 seconds
-    without running into server timeout or process execution blocks.
+    Parses OpenXML table borders (w:tcBorders, w:tblBorders), cell shading (w:shd),
+    column widths (w:gridCol), and cell alignments into clean CSS/HTML.
+    Preserves document order of paragraphs and tables.
     """
     try:
         doc = docx.Document(str(input_path))
         html_parts = [
             "<style>",
-            "body { font-family: sans-serif; font-size: 11pt; line-height: 1.45; color: #1a202c; }",
-            "h1 { font-size: 20pt; margin: 12pt 0 6pt; color: #0f172a; font-weight: bold; }",
-            "h2 { font-size: 16pt; margin: 10pt 0 5pt; color: #1e293b; font-weight: bold; }",
-            "h3 { font-size: 13pt; margin: 8pt 0 4pt; color: #334155; font-weight: bold; }",
-            "p { margin: 0 0 6pt; text-align: justify; }",
-            "table { border-collapse: collapse; width: 100%; margin: 8pt 0; }",
-            "td, th { border: 1px solid #cbd5e1; padding: 5pt 7pt; font-size: 10pt; }",
-            "th { background-color: #f1f5f9; font-weight: bold; }",
+            "body { font-family: sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1e293b; }",
+            "h1 { font-size: 18pt; margin: 12pt 0 6pt; color: #0f172a; font-weight: bold; }",
+            "h2 { font-size: 15pt; margin: 10pt 0 5pt; color: #1e293b; font-weight: bold; }",
+            "h3 { font-size: 12pt; margin: 8pt 0 4pt; color: #334155; font-weight: bold; }",
+            "p { margin: 0 0 6pt; }",
+            "table { border-collapse: collapse; width: 100%; margin: 10pt 0 12pt; }",
+            "td, th { border: 1px solid #cbd5e1; padding: 5pt 7pt; font-size: 9.5pt; vertical-align: top; }",
+            "th { background-color: #f8fafc; font-weight: bold; }",
             "</style>",
         ]
 
         has_content = False
-        for p in doc.paragraphs:
-            raw_text = p.text.strip()
-            if not raw_text:
-                html_parts.append('<p style="height: 6pt;">&nbsp;</p>')
-                continue
 
-            has_content = True
-            style_name = (p.style.name or "").lower()
-            tag = "p"
-            if "heading 1" in style_name or "title" in style_name:
-                tag = "h1"
-            elif "heading 2" in style_name:
-                tag = "h2"
-            elif "heading 3" in style_name:
-                tag = "h3"
+        # Iterate in sequential document order (paragraphs and tables interspersed)
+        for child in doc.element.body:
+            tag_name = child.tag.split("}")[-1] if "}" in child.tag else child.tag
 
-            runs_html = []
-            for run in p.runs:
-                t = html.escape(run.text)
-                if not t:
-                    continue
-                if run.bold:
-                    t = f"<b>{t}</b>"
-                if run.italic:
-                    t = f"<i>{t}</i>"
-                if run.underline:
-                    t = f"<u>{t}</u>"
-                runs_html.append(t)
+            if tag_name == "p":
+                p = Paragraph(child, doc)
+                if p.text.strip():
+                    has_content = True
+                html_parts.append(_render_paragraph_to_html(p))
 
-            inner = "".join(runs_html) if runs_html else html.escape(p.text)
-            html_parts.append(f"<{tag}>{inner}</{tag}>")
+            elif tag_name == "tbl":
+                table = Table(child, doc)
+                col_pcts = _get_table_column_widths(table)
 
-        for table in doc.tables:
-            html_parts.append("<table>")
-            for row in table.rows:
-                html_parts.append("<tr>")
-                for cell in row.cells:
-                    cell_text = html.escape(cell.text.strip())
-                    if cell_text:
-                        has_content = True
-                    html_parts.append(f"<td>{cell_text}</td>")
-                html_parts.append("</tr>")
-            html_parts.append("</table>")
+                html_parts.append("<table>")
+
+                if col_pcts:
+                    html_parts.append("<colgroup>")
+                    for pct in col_pcts:
+                        html_parts.append(f'<col style="width: {pct}%;">')
+                    html_parts.append("</colgroup>")
+
+                for row_idx, row in enumerate(table.rows):
+                    is_header_row = (row_idx == 0)
+                    html_parts.append("<tr>")
+
+                    for col_idx, cell in enumerate(row.cells):
+                        cell_styles = []
+
+                        bg_color = _get_cell_shading(cell)
+                        if bg_color:
+                            cell_styles.append(f"background-color: {bg_color};")
+                        elif is_header_row:
+                            cell_styles.append("background-color: #f1f5f9; font-weight: bold;")
+
+                        borders = _get_cell_borders(cell)
+                        if borders:
+                            for side, b_val in borders.items():
+                                cell_styles.append(f"border-{side}: {b_val};")
+                        else:
+                            cell_styles.append("border: 1px solid #cbd5e1;")
+
+                        try:
+                            vAlign = cell._tc.get_or_add_tcPr().find(qn('w:vAlign'))
+                            if vAlign is not None:
+                                val = vAlign.get(qn('w:val'))
+                                if val == 'center':
+                                    cell_styles.append("vertical-align: middle;")
+                                elif val == 'bottom':
+                                    cell_styles.append("vertical-align: bottom;")
+                        except Exception:
+                            pass
+
+                        cell_inner_parts = []
+                        for cp in cell.paragraphs:
+                            t = cp.text.strip()
+                            if t:
+                                has_content = True
+                            cell_inner_parts.append(_render_paragraph_to_html(cp))
+
+                        inner_html = "".join(cell_inner_parts) if cell_inner_parts else "&nbsp;"
+                        style_attr = f' style="{" ".join(cell_styles)}"' if cell_styles else ""
+                        cell_tag = "th" if is_header_row else "td"
+                        html_parts.append(f"<{cell_tag}{style_attr}>{inner_html}</{cell_tag}>")
+
+                    html_parts.append("</tr>")
+                html_parts.append("</table>")
 
         if not has_content:
             html_parts.append("<p>&nbsp;</p>")
@@ -687,7 +872,8 @@ def word_to_pdf(request):
                 except subprocess.TimeoutExpired:
                     pass
 
-            # Pure-Python fallback: guaranteed conversion without external binaries or server hangs
+            # In-house Python engine: parses OpenXML table borders (w:tcBorders), cell shading (w:shd),
+            # column widths (w:gridCol), and rich styling with zero external dependencies
             if not output_file.exists() or output_file.stat().st_size == 0:
                 docx_to_pdf_fallback(input_file, output_file)
 
@@ -792,7 +978,6 @@ def pdf_to_word(request):
             validate_pdf_for_word(input_file)
 
             converter = Converter(str(input_file))
-
             try:
                 converter.convert(str(output_file))
             finally:
