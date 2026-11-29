@@ -19,6 +19,39 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let selectedFiles = [];
     let previewUrls = [];
+    let draggedImageIndex = null;
+    let undoToastTimer = null;
+
+    function showImageUndoToast(name, onUndo) {
+        let toast = document.getElementById("imageUndoToast");
+        if (!toast) {
+            toast = document.createElement("div");
+            toast.className = "undo-toast";
+            toast.id = "imageUndoToast";
+            document.body.appendChild(toast);
+        }
+        const safeName = document.createElement("div");
+        safeName.textContent = name;
+        toast.innerHTML = `
+            <span>Removed "<strong>${safeName.innerHTML}</strong>"</span>
+            <button type="button" class="btn-undo-action" id="imageUndoActionBtn">Undo ↺</button>
+        `;
+        toast.classList.add("is-visible");
+
+        if (undoToastTimer) clearTimeout(undoToastTimer);
+
+        const undoBtn = toast.querySelector("#imageUndoActionBtn");
+        if (undoBtn) {
+            undoBtn.onclick = function () {
+                onUndo();
+                toast.classList.remove("is-visible");
+            };
+        }
+
+        undoToastTimer = setTimeout(() => {
+            toast.classList.remove("is-visible");
+        }, 5000);
+    }
 
     function setStatus(message, isError = false) {
         status.textContent = message;
@@ -78,6 +111,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const card = document.createElement("article");
             card.className = "image-preview-card";
+            card.draggable = true;
+            card.dataset.index = index;
+
+            // Large Touch Drag Handle
+            const dragHandle = document.createElement("div");
+            dragHandle.className = "drag-handle-touch";
+            dragHandle.title = "Drag to reorder";
+            dragHandle.setAttribute("aria-label", "Drag to reorder");
+            dragHandle.textContent = "⋮⋮";
 
             const image = document.createElement("img");
             image.src = url;
@@ -125,7 +167,38 @@ document.addEventListener("DOMContentLoaded", () => {
             remove.addEventListener("click", () => removeImage(index));
 
             controls.append(moveUp, moveDown, remove);
-            card.append(image, details, controls);
+            card.append(dragHandle, image, details, controls);
+
+            // Drag and drop reordering
+            card.addEventListener("dragstart", () => {
+                draggedImageIndex = index;
+                card.classList.add("dragging");
+            });
+
+            card.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                card.classList.add("drag-over");
+            });
+
+            card.addEventListener("dragleave", () => {
+                card.classList.remove("drag-over");
+            });
+
+            card.addEventListener("drop", (e) => {
+                e.preventDefault();
+                card.classList.remove("drag-over");
+                if (draggedImageIndex === null || draggedImageIndex === index) return;
+                const moved = selectedFiles.splice(draggedImageIndex, 1)[0];
+                selectedFiles.splice(index, 0, moved);
+                renderImages();
+                setStatus("Image sequence reordered.");
+            });
+
+            card.addEventListener("dragend", () => {
+                draggedImageIndex = null;
+                renderImages();
+            });
+
             grid.append(card);
         });
 
@@ -134,6 +207,10 @@ document.addEventListener("DOMContentLoaded", () => {
         emptyState.hidden = count !== 0;
         grid.hidden = count === 0;
         convertButton.disabled = count === 0;
+
+        if (window.setMakeitDocStep) {
+            window.setMakeitDocStep(count > 0 ? 2 : 1);
+        }
 
         syncInputFiles();
     }
@@ -159,7 +236,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function removeImage(index) {
+        const removed = selectedFiles[index];
         selectedFiles.splice(index, 1);
+        renderImages();
+        setStatus("Image removed.");
+        if (removed) {
+            showImageUndoToast(removed.name, () => {
+                selectedFiles.splice(index, 0, removed);
+                renderImages();
+                setStatus("Image restored.");
+            });
+        }
+    }
         renderImages();
         setStatus("Image removed.");
     }

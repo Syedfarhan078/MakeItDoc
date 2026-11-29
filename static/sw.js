@@ -1,5 +1,5 @@
 /**
- * MakeitDoc Service Worker (makeitdoc-v2)
+ * MakeitDoc Service Worker (makeitdoc-v3)
  * Provides offline caching for static assets & client-side studios:
  * - Quick Notes (/tools/notes/)
  * - Image Editor (/tools/image-editor/)
@@ -10,7 +10,7 @@
  * CSRF 403 Forbidden token expiration errors.
  */
 
-const CACHE_NAME = "makeitdoc-v2";
+const CACHE_NAME = "makeitdoc-v3";
 
 const CLIENT_SIDE_OFFLINE_ROUTES = [
     "/tools/notes/",

@@ -27,6 +27,15 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
+
+    <!-- PDF.js for instantaneous in-browser page thumbnails -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        }
+    </script>
+
     <script src="{% static 'js/main.js' %}" defer></script>
 </head>
 <body>
@@ -332,20 +341,56 @@
     </div>
 
     <!-- ==========================================
-         REFINED EDITORIAL PROCESSING OVERLAY
+         WORLD-CLASS EDITORIAL PROCESSING OVERLAY
          ========================================== -->
     <div class="loading-overlay" id="globalLoadingOverlay" aria-hidden="true" role="dialog" aria-modal="true">
         <div class="loading-modal">
-            <div class="loading-spinner-wrap">
-                <svg class="loading-spinner" viewBox="0 0 44 44" width="44" height="44">
-                    <circle class="spinner-track" cx="22" cy="22" r="18" fill="none" stroke-width="3"/>
-                    <circle class="spinner-head" cx="22" cy="22" r="18" fill="none" stroke-width="3"/>
-                </svg>
+            <!-- World-Class Laser Document Scanner Animation -->
+            <div class="scanner-wrap" aria-hidden="true">
+                <div class="scanner-aura"></div>
+                <div class="scanner-doc">
+                    <div class="scanner-doc-lines">
+                        <span class="line-sm"></span>
+                        <span class="line-lg"></span>
+                        <span class="line-md"></span>
+                        <span class="line-lg"></span>
+                        <span class="line-sm"></span>
+                    </div>
+                    <div class="scanner-beam"></div>
+                </div>
             </div>
+
+            <div class="loading-stage-badge">
+                <span class="stage-pulse-dot" aria-hidden="true"></span>
+                <span id="loadingStageText">Initializing secure session...</span>
+            </div>
+
             <h3 class="loading-title" id="loadingTitle">Processing Document...</h3>
-            <p class="loading-subtitle" id="loadingSubtitle">Please wait while MakeitDoc securely processes your file.</p>
+            <p class="loading-subtitle" id="loadingSubtitle">MakeitDoc is securely processing your document entirely in memory.</p>
+
+            <!-- Real Animated Progress Bar & Percentage Counter -->
+            <div class="loading-progress-wrap">
+                <div class="loading-progress-meta">
+                    <span class="progress-percent" id="loadingProgressPercent">0%</span>
+                    <span class="progress-status" id="loadingProgressStatus">Optimizing stream</span>
+                </div>
+                <div class="loading-progress-track">
+                    <div class="loading-progress-bar" id="loadingProgressBar" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- Functional Cancel Button -->
+            <div class="loading-actions">
+                <button type="button" class="btn-loading-cancel" id="loadingCancelBtn">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                    <span>Cancel Process</span>
+                </button>
+            </div>
+
             <div class="loading-tag">
-                <span>SECURE IN-MEMORY SESSION</span>
+                <span>SECURE IN-MEMORY SESSION · ZERO DATA STORED</span>
             </div>
         </div>
     </div>
