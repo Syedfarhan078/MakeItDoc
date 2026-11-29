@@ -15,6 +15,7 @@ urlpatterns = [
     path("tools/collage-maker/", views.collage_maker, name="collage_maker"),
     path("tools/notes/", views.quick_notes, name="quick_notes"),
     path("tools/quick-notes/", views.quick_notes, name="quick_notes_alias"),
+    path("sw.js", views.service_worker, name="service_worker"),
+    path("manifest.json", views.manifest, name="manifest"),
     path("tools/<slug:tool_slug>/", views.tool_page, name="tool_page"),
-
 ]

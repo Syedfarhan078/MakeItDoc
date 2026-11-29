@@ -72,6 +72,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // ==========================================
     const sidebar = document.getElementById("sidebar");
     const menuToggle = document.getElementById("menuToggle");
+    const tabNavTools = document.getElementById("tabNavTools");
     const sidebarBackdrop = document.getElementById("sidebarBackdrop");
 
     function openSidebar() {
@@ -79,6 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
         sidebar.classList.add("is-open");
         if (sidebarBackdrop) sidebarBackdrop.classList.add("is-active");
         if (menuToggle) menuToggle.setAttribute("aria-expanded", "true");
+        if (tabNavTools) tabNavTools.classList.add("active");
         document.body.style.overflow = "hidden";
     }
 
@@ -87,11 +89,21 @@ document.addEventListener("DOMContentLoaded", () => {
         sidebar.classList.remove("is-open");
         if (sidebarBackdrop) sidebarBackdrop.classList.remove("is-active");
         if (menuToggle) menuToggle.setAttribute("aria-expanded", "false");
+        if (tabNavTools) tabNavTools.classList.remove("active");
         document.body.style.overflow = "";
     }
 
     if (menuToggle) {
         menuToggle.addEventListener("click", () => {
+            const isOpen = sidebar && sidebar.classList.contains("is-open");
+            if (isOpen) closeSidebar();
+            else openSidebar();
+        });
+    }
+
+    if (tabNavTools) {
+        tabNavTools.addEventListener("click", (e) => {
+            e.preventDefault();
             const isOpen = sidebar && sidebar.classList.contains("is-open");
             if (isOpen) closeSidebar();
             else openSidebar();
@@ -827,5 +839,129 @@ document.addEventListener("DOMContentLoaded", () => {
             }, 6000);
         });
     });
+
+    // ==========================================
+    // 9. MOBILE SEARCH MODAL & TOUCH TRIGGER
+    // ==========================================
+    const searchTouchTrigger = document.getElementById("searchTouchTrigger");
+    if (searchTouchTrigger && searchInput) {
+        searchTouchTrigger.addEventListener("click", () => {
+            searchInput.focus();
+            searchInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+    }
+
+    const tabNavSearch = document.getElementById("tabNavSearch");
+    const mobileSearchModal = document.getElementById("mobileSearchModal");
+    const mobileSearchBackdrop = document.getElementById("mobileSearchBackdrop");
+    const mobileSearchInput = document.getElementById("mobileSearchInput");
+    const mobileSearchCancel = document.getElementById("mobileSearchCancel");
+    const mobileSearchClear = document.getElementById("mobileSearchClear");
+    const mobileSearchResults = document.getElementById("mobileSearchResults");
+
+    const ALL_STUDIO_TOOLS = [
+        { name: "Merge PDF", slug: "merge-pdf", desc: "Combine multiple PDF documents in custom order", url: "/tools/merge-pdf/", category: "PDF Suite" },
+        { name: "Compress PDF", slug: "compress-pdf", desc: "Reduce PDF file size while preserving text clarity", url: "/tools/compress-pdf/", category: "PDF Suite" },
+        { name: "Split PDF", slug: "split-pdf", desc: "Extract specific page ranges or burst into a zip", url: "/tools/split-pdf/", category: "PDF Suite" },
+        { name: "Rotate PDF", slug: "rotate-pdf", desc: "Permanently rotate pages 90° or 180° clockwise", url: "/tools/rotate-pdf/", category: "PDF Suite" },
+        { name: "Protect PDF", slug: "protect-pdf", desc: "Encrypt PDF with AES-256 password protection", url: "/tools/protect-pdf/", category: "PDF Suite" },
+        { name: "Word to PDF", slug: "word-to-pdf", desc: "Convert Word (.docx) to standardized PDF", url: "/tools/word-to-pdf/", category: "Conversions" },
+        { name: "PDF to Word", slug: "pdf-to-word", desc: "Extract PDF pages into editable Word document", url: "/tools/pdf-to-word/", category: "Conversions" },
+        { name: "Image to PDF", slug: "image-to-pdf", desc: "Combine photos or camera scans into a PDF", url: "/tools/image-to-pdf/", category: "Conversions" },
+        { name: "Quick Notes", slug: "quick-notes", desc: "Scratchpad whiteboard with canvas sketches & export", url: "/tools/notes/", category: "Creative Studio" },
+        { name: "Image Editor", slug: "image-editor", desc: "Crop, resize, rotate, filter, and annotate images", url: "/tools/image-editor/", category: "Creative Studio" },
+        { name: "Collage Maker", slug: "collage-maker", desc: "Compose photos into customizable grid collages", url: "/tools/collage-maker/", category: "Creative Studio" }
+    ];
+
+    function openMobileSearch() {
+        if (!mobileSearchModal) return;
+        mobileSearchModal.classList.add("is-active");
+        document.body.style.overflow = "hidden";
+        renderMobileSearchResults(mobileSearchInput ? mobileSearchInput.value : "");
+        if (mobileSearchInput) {
+            setTimeout(() => mobileSearchInput.focus(), 100);
+        }
+    }
+
+    function closeMobileSearch() {
+        if (!mobileSearchModal) return;
+        mobileSearchModal.classList.remove("is-active");
+        document.body.style.overflow = "";
+    }
+
+    function renderMobileSearchResults(query) {
+        if (!mobileSearchResults) return;
+        const q = (query || "").trim().toLowerCase();
+        const matched = q
+            ? ALL_STUDIO_TOOLS.filter(t => t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))
+            : ALL_STUDIO_TOOLS;
+
+        if (matched.length === 0) {
+            mobileSearchResults.innerHTML = `
+                <div class="mobile-search-empty">
+                    <p>No tools found matching "${escapeHtml(query)}".</p>
+                </div>
+            `;
+            return;
+        }
+
+        mobileSearchResults.innerHTML = matched.map(tool => `
+            <a href="${tool.url}" class="mobile-search-item">
+                <div class="search-item-info">
+                    <span class="search-item-name">${escapeHtml(tool.name)}</span>
+                    <span class="search-item-desc">${escapeHtml(tool.desc)}</span>
+                </div>
+                <span class="search-item-badge">${escapeHtml(tool.category)}</span>
+            </a>
+        `).join("");
+    }
+
+    if (tabNavSearch) {
+        tabNavSearch.addEventListener("click", () => {
+            if (searchInput && window.location.pathname === "/") {
+                searchInput.focus();
+                searchInput.scrollIntoView({ behavior: "smooth", block: "center" });
+            } else {
+                openMobileSearch();
+            }
+        });
+    }
+
+    if (mobileSearchInput) {
+        mobileSearchInput.addEventListener("input", (e) => {
+            renderMobileSearchResults(e.target.value);
+        });
+    }
+
+    if (mobileSearchClear && mobileSearchInput) {
+        mobileSearchClear.addEventListener("click", () => {
+            mobileSearchInput.value = "";
+            renderMobileSearchResults("");
+            mobileSearchInput.focus();
+        });
+    }
+
+    if (mobileSearchCancel) {
+        mobileSearchCancel.addEventListener("click", closeMobileSearch);
+    }
+
+    if (mobileSearchBackdrop) {
+        mobileSearchBackdrop.addEventListener("click", closeMobileSearch);
+    }
+
+    // ==========================================
+    // 10. PWA SERVICE WORKER REGISTRATION
+    // ==========================================
+    if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+            navigator.serviceWorker.register("/sw.js")
+                .then((registration) => {
+                    // Registered successfully
+                })
+                .catch((error) => {
+                    console.warn("ServiceWorker registration failed:", error);
+                });
+        });
+    }
 
 });

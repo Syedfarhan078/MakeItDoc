@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const MAX_FILES = 20;
     const MAX_FILE_SIZE = 10 * 1024 * 1024;
     const MAX_TOTAL_SIZE = 40 * 1024 * 1024;
-    const ALLOWED_TYPES = ["image/jpeg", "image/png"];
+    const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 
     let selectedFiles = [];
     let previewUrls = [];
@@ -38,8 +38,9 @@ document.addEventListener("DOMContentLoaded", () => {
         let totalSize = 0;
 
         for (const file of files) {
-            if (!ALLOWED_TYPES.includes(file.type)) {
-                return `${file.name}: select a JPG, JPEG, or PNG image.`;
+            const isImage = file.type.startsWith("image/") || ALLOWED_TYPES.includes(file.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
+            if (!isImage) {
+                return `${file.name}: select a JPG, PNG, WEBP, or HEIC image.`;
             }
 
             if (file.size === 0) {
@@ -178,6 +179,16 @@ document.addEventListener("DOMContentLoaded", () => {
     input.addEventListener("change", () => {
         addFiles([...input.files]);
     });
+
+    const cameraInput = document.getElementById("cameraInput");
+    if (cameraInput) {
+        cameraInput.addEventListener("change", () => {
+            if (cameraInput.files && cameraInput.files.length > 0) {
+                addFiles([...cameraInput.files]);
+                cameraInput.value = "";
+            }
+        });
+    }
 
     ["dragenter", "dragover"].forEach((eventName) => {
         dropZone.addEventListener(eventName, (event) => {

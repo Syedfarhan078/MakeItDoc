@@ -9,10 +9,8 @@ from pdf2docx import Converter
 from pathlib import Path
 
 from django.shortcuts import render
-from django.http import Http404
-
-from io import BytesIO
-from django.http import FileResponse
+from django.http import Http404, HttpResponse, FileResponse
+from django.conf import settings
 from django.views.decorators.http import require_http_methods
 from PIL.Image import DecompressionBombError, DecompressionBombWarning
 from PIL import (
@@ -1373,3 +1371,21 @@ def collage_maker(request):
 
 def quick_notes(request):
     return render(request, "tools/quick_notes.html")
+
+
+def service_worker(request):
+    sw_path = os.path.join(settings.BASE_DIR, "static", "sw.js")
+    with open(sw_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    response = HttpResponse(content, content_type="application/javascript")
+    response["Service-Worker-Allowed"] = "/"
+    response["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return response
+
+
+def manifest(request):
+    manifest_path = os.path.join(settings.BASE_DIR, "static", "manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    return HttpResponse(content, content_type="application/manifest+json")
+

@@ -36,6 +36,8 @@ ALLOWED_HOSTS = [
     ).split(",")
     if host.strip()
 ]
+if "testserver" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append("testserver")
 
 # CSRF Trusted Origins for HTTPS on PythonAnywhere and local development
 CSRF_TRUSTED_ORIGINS = [

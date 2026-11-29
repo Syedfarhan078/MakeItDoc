@@ -72,6 +72,13 @@
     /* Dimensions */
     --sidebar-width: 254px;
     --topbar-height: 60px;
+    --bottom-nav-height: 58px;
+
+    /* Safe Area Inset Tokens (iOS Notches & Home Indicator) */
+    --safe-area-top: env(safe-area-inset-top, 0px);
+    --safe-area-right: env(safe-area-inset-right, 0px);
+    --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-area-left: env(safe-area-inset-left, 0px);
 }
 
 :root[data-theme="dark"] {
@@ -2683,6 +2690,57 @@ p {
     }
 }
 
+/* ==========================================================================
+   MOBILE NAVIGATION, STICKY BARS & TOUCH CONTROLS (DESKTOP DEFAULTS)
+   ========================================================================== */
+.mobile-bottom-nav,
+.mobile-search-modal,
+.search-touch-trigger,
+.mobile-picker-strip {
+    display: none;
+}
+
+.tool-sticky-bar {
+    margin-top: 22px;
+    width: 100%;
+}
+
+/* Prominent full-width action buttons for desktop workstations */
+.tool-sticky-bar button[type="submit"],
+.tool-sticky-bar .btn-primary {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 24px;
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--radius-btn);
+    box-shadow: 0 1px 3px rgba(36, 91, 54, 0.15);
+    transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.tool-sticky-bar button[type="submit"]:hover:not(:disabled),
+.tool-sticky-bar .btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(36, 91, 54, 0.25);
+}
+
+.tool-sticky-bar button[type="submit"]:active:not(:disabled),
+.tool-sticky-bar .btn-primary:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+/* In conversion footer on desktop, keep right-aligned with comfortable width */
+.conversion-footer.tool-sticky-bar button[type="submit"] {
+    width: auto;
+    min-width: 180px;
+    min-height: 44px;
+    font-size: 14.5px;
+}
+
 @media (max-width: 880px) {
     .sidebar {
         transform: translateX(-100%);
@@ -2710,12 +2768,382 @@ p {
     }
 
     .topbar {
-        padding: 0 16px;
-        min-height: 54px;
+        padding: max(10px, var(--safe-area-top)) max(16px, var(--safe-area-right)) 10px max(16px, var(--safe-area-left));
+        min-height: calc(54px + var(--safe-area-top));
     }
 
     .page-content {
-        padding: 20px 16px 40px;
+        padding: 20px max(16px, var(--safe-area-left)) calc(var(--bottom-nav-height) + var(--safe-area-bottom) + 24px) max(16px, var(--safe-area-right));
+    }
+
+    /* Safe Area insets on mobile body and shell */
+    .app-shell {
+        padding-left: var(--safe-area-left);
+        padding-right: var(--safe-area-right);
+    }
+
+    /* ==========================================
+       MOBILE BOTTOM NAVIGATION BAR
+       (Home, Tools, Notes, Search in Thumb Zone)
+       ========================================== */
+    .mobile-bottom-nav {
+        display: flex;
+        align-items: stretch;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 120;
+        height: calc(var(--bottom-nav-height) + var(--safe-area-bottom));
+        padding-bottom: var(--safe-area-bottom);
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+        box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.08);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+
+    .bottom-nav-tab {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 6px 0;
+        background: transparent;
+        border: none;
+        color: var(--secondary-text);
+        text-decoration: none;
+        cursor: pointer;
+        position: relative;
+        transition: color 140ms ease;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .bottom-nav-tab:active {
+        background: var(--surface-hover);
+    }
+
+    .bottom-nav-tab.active {
+        color: var(--primary-brand);
+    }
+
+    .bottom-nav-tab.active::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 25%;
+        right: 25%;
+        height: 2.5px;
+        background: var(--primary-brand);
+        border-radius: 0 0 2px 2px;
+    }
+
+    .tab-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+    }
+
+    .tab-label {
+        font-family: var(--font-sans);
+        font-size: 10.5px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+    }
+
+    .bottom-nav-tab.active .tab-label {
+        font-weight: 600;
+    }
+
+    /* ==========================================
+       STICKY ACTION BARS ON TOOL PAGES
+       (Merge, Compress, Split, Rotate, Convert)
+       ========================================== */
+    .tool-page-wrap {
+        padding-bottom: calc(96px + var(--safe-area-bottom)) !important;
+    }
+
+    .tool-sticky-bar {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 125;
+        background: var(--surface);
+        border-top: 1px solid var(--border-strong);
+        padding: 10px 16px calc(10px + var(--safe-area-bottom));
+        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.12);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 !important;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+    }
+
+    .tool-sticky-bar button[type="submit"],
+    .tool-sticky-bar .btn-primary {
+        margin: 0 !important;
+        flex: 1;
+        width: 100% !important;
+        min-height: 48px !important;
+        font-size: 15px !important;
+        font-weight: 600;
+        box-shadow: 0 2px 8px rgba(36, 91, 54, 0.25);
+    }
+
+    /* ==========================================
+       TOUCH SEARCH TRIGGER & ⌘K REPLACEMENT
+       ========================================== */
+    .search-shortcut {
+        display: none !important;
+    }
+
+    .search-touch-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 10px;
+        background: none;
+        border: none;
+        color: var(--primary-brand);
+        cursor: pointer;
+        border-radius: var(--radius-btn);
+    }
+
+    .search-touch-trigger:active {
+        background: var(--surface-secondary);
+    }
+
+    /* ==========================================
+       NATIVE PICKER STRIP & CAMERA SCANNER
+       ========================================== */
+    .mobile-picker-strip {
+        display: flex;
+        gap: 10px;
+        margin-top: 12px;
+        width: 100%;
+    }
+
+    .mobile-picker-btn {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 48px;
+        padding: 10px 14px;
+        background: var(--surface-secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-btn);
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--primary-text);
+        cursor: pointer;
+        text-align: center;
+        transition: background 140ms ease, border-color 140ms ease;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .mobile-picker-btn:active {
+        background: var(--surface-hover);
+        border-color: var(--border-strong);
+    }
+
+    .mobile-picker-btn.camera-btn {
+        background: var(--accent-subtle);
+        border-color: var(--accent-border);
+        color: var(--primary-brand);
+    }
+
+    .mobile-picker-btn.camera-btn:active {
+        background: rgba(36, 91, 54, 0.16);
+    }
+
+    /* ==========================================
+       MOBILE SEARCH SHEET MODAL
+       ========================================== */
+    .mobile-search-modal {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 200;
+    }
+
+    .mobile-search-modal.is-active {
+        display: block;
+    }
+
+    .mobile-search-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+
+    .mobile-search-sheet {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        max-height: 85vh;
+        background: var(--surface);
+        border-radius: 16px 16px 0 0;
+        border-top: 1px solid var(--border-strong);
+        box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.25);
+        padding: 12px 16px calc(16px + var(--safe-area-bottom));
+        display: flex;
+        flex-direction: column;
+        animation: slideUpSheet 220ms cubic-bezier(0.16, 1, 0.3, 1);
+        z-index: 201;
+    }
+
+    @keyframes slideUpSheet {
+        from { transform: translateY(100%); }
+        to { transform: translateY(0); }
+    }
+
+    .mobile-search-handle {
+        width: 36px;
+        height: 4px;
+        background: var(--border-strong);
+        border-radius: 2px;
+        margin: 0 auto 12px;
+    }
+
+    .mobile-search-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .mobile-search-input-wrap {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--surface-secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-btn);
+        padding: 0 12px;
+        min-height: 44px;
+    }
+
+    .mobile-search-input-wrap input {
+        flex: 1;
+        border: none;
+        background: transparent;
+        font-size: 16px !important;
+        color: var(--primary-text);
+        outline: none;
+    }
+
+    .mobile-search-cancel {
+        background: none;
+        border: none;
+        color: var(--primary-brand);
+        font-weight: 600;
+        font-size: 15px;
+        padding: 10px 6px;
+        cursor: pointer;
+        min-height: 44px;
+    }
+
+    .mobile-search-results {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 55vh;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .mobile-search-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px;
+        background: var(--surface-secondary);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-btn);
+        text-decoration: none;
+        color: var(--primary-text);
+        min-height: 48px;
+    }
+
+    .mobile-search-item:active {
+        background: var(--surface-hover);
+    }
+
+    .search-item-info {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .search-item-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--primary-text);
+    }
+
+    .search-item-desc {
+        font-size: 11.5px;
+        color: var(--secondary-text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .search-item-badge {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        padding: 2px 7px;
+        border-radius: var(--radius-sm);
+        background: var(--accent-subtle);
+        color: var(--primary-brand);
+        flex-shrink: 0;
+        margin-left: 8px;
+    }
+
+    /* iOS Safari 16px minimum font size on inputs to avoid automated zoom */
+    input[type="text"],
+    input[type="search"],
+    input[type="password"],
+    input[type="number"],
+    select,
+    textarea {
+        font-size: 16px !important;
+        min-height: 44px;
+    }
+
+    /* Generous tap targets in thumb zone */
+    .btn,
+    .btn-primary,
+    .btn-secondary,
+    .dropzone-browse-btn,
+    .menu-toggle,
+    .theme-toggle,
+    .topbar-link,
+    .suggestion-chip,
+    .quick-pill,
+    .category-tab,
+    .remove-file,
+    .btn-clear-drop {
+        min-height: 44px;
+        min-width: 44px;
     }
 
     .overview-header {
