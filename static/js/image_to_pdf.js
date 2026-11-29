@@ -13,9 +13,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const status = document.getElementById("conversionStatus");
 
     const MAX_FILES = 20;
-    const MAX_FILE_SIZE = 10 * 1024 * 1024;
-    const MAX_TOTAL_SIZE = 40 * 1024 * 1024;
-    const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+    const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB per image (supports high-res mobile cameras)
+    const MAX_TOTAL_SIZE = 80 * 1024 * 1024; // 80 MB total
+    const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/mpo"];
 
     let selectedFiles = [];
     let previewUrls = [];
@@ -71,7 +71,7 @@ document.addEventListener("DOMContentLoaded", () => {
         let totalSize = 0;
 
         for (const file of files) {
-            const isImage = file.type.startsWith("image/") || ALLOWED_TYPES.includes(file.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
+            const isImage = file.type.startsWith("image/") || ALLOWED_TYPES.includes(file.type) || /\.(jpe?g|png|webp|heic|heif|mpo)$/i.test(file.name);
             if (!isImage) {
                 return `${file.name}: select a JPG, PNG, WEBP, or HEIC image.`;
             }
@@ -81,24 +81,27 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             if (file.size > MAX_FILE_SIZE) {
-                return `${file.name} exceeds the 10 MB limit.`;
+                return `${file.name} exceeds the 20 MB limit.`;
             }
 
             totalSize += file.size;
         }
 
         if (totalSize > MAX_TOTAL_SIZE) {
-            return "Your images must total 40 MB or less.";
+            return "Your images must total 80 MB or less.";
         }
 
         return "";
     }
 
     function syncInputFiles() {
-        const transfer = new DataTransfer();
-
-        selectedFiles.forEach((file) => transfer.items.add(file));
-        input.files = transfer.files;
+        try {
+            const transfer = new DataTransfer();
+            selectedFiles.forEach((file) => transfer.items.add(file));
+            input.files = transfer.files;
+        } catch (err) {
+            console.warn("DataTransfer sync fallback:", err);
+        }
     }
 
     function renderImages() {
@@ -248,9 +251,6 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }
     }
-        renderImages();
-        setStatus("Image removed.");
-    }
 
     function moveImage(index, direction) {
         const newIndex = index + direction;
@@ -264,12 +264,22 @@ document.addEventListener("DOMContentLoaded", () => {
         setStatus("Image order updated.");
     }
 
+    input.addEventListener("click", () => {
+        input.value = "";
+    });
+
     input.addEventListener("change", () => {
-        addFiles([...input.files]);
+        if (input.files && input.files.length > 0) {
+            addFiles([...input.files]);
+        }
     });
 
     const cameraInput = document.getElementById("cameraInput");
     if (cameraInput) {
+        cameraInput.addEventListener("click", () => {
+            cameraInput.value = "";
+        });
+
         cameraInput.addEventListener("change", () => {
             if (cameraInput.files && cameraInput.files.length > 0) {
                 addFiles([...cameraInput.files]);

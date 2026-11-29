@@ -10,7 +10,7 @@
  * CSRF 403 Forbidden token expiration errors.
  */
 
-const CACHE_NAME = "makeitdoc-v3";
+const CACHE_NAME = "makeitdoc-v4";
 
 const CLIENT_SIDE_OFFLINE_ROUTES = [
     "/tools/notes/",

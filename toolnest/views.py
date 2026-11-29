@@ -110,12 +110,12 @@ def tool_page(request, tool_slug):
 
 # Image to PDF
 MAX_IMAGE_COUNT = 20
-MAX_IMAGE_SIZE = 10 * 1024 * 1024  # 10 mb per image
-MAX_TOTAL_SIZE = 40 * 1024 * 1024  # 40 MB PER IMAGE
-MAX_IMAGE_PIXELS = 25_000_000
-MAX_TOTAL_PIXELS = 100_000_000
+MAX_IMAGE_SIZE = 20 * 1024 * 1024  # 20 mb per image (supports high-res phone cameras)
+MAX_TOTAL_SIZE = 80 * 1024 * 1024  # 80 MB total
+MAX_IMAGE_PIXELS = 40_000_000
+MAX_TOTAL_PIXELS = 150_000_000
 
-ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG"}
+ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP", "MPO"}
 
 # WORD TO PDF SETTINGS
 MAX_WORD_FILE_SIZE = 20 * 1024 * 1024 
@@ -280,7 +280,7 @@ def image_to_pdf(request):
 
                 if image.format not in ALLOWED_IMAGE_FORMATS:
                     raise ValueError(
-                        "Only JPG, JPEG, and PNG images are supported."
+                        "Only JPG, JPEG, PNG, and WEBP images are supported."
                     )
                 image.verify()
 
