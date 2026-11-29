@@ -8,18 +8,68 @@
 <div class="overview-container">
 
     <!-- ==========================================
-         A. COMPACT EDITORIAL INTRODUCTION
+         A. COMPACT INTRODUCTION & TRUST PROOF
          ========================================== -->
     <header class="overview-header">
         <div class="overview-header-main">
-            <span class="overview-kicker">STUDIO WORKSPACE</span>
+            <!-- Trust Proof Pill with Interactive How-It-Works Popover -->
+            <div class="trust-badge-pill" id="trustBadgeTrigger" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false" aria-describedby="trustTooltip">
+                <span class="trust-shield-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="m9 12 2 2 4-4"/>
+                    </svg>
+                </span>
+                <span class="trust-badge-text">Files deleted instantly after processing</span>
+                <span class="trust-info-trigger" title="Learn how zero-retention works">
+                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+                    </svg>
+                    <span>How it works</span>
+                </span>
+
+                <!-- Popover Details -->
+                <div class="trust-popover" id="trustTooltip" role="tooltip">
+                    <div class="trust-popover-head">
+                        <span class="trust-popover-tag">PRIVACY GUARANTEE</span>
+                        <h4>Zero Data Retention Architecture</h4>
+                    </div>
+                    <ul class="trust-popover-list">
+                        <li>
+                            <div class="popover-bullet">1</div>
+                            <div class="popover-text">
+                                <strong>Ephemeral Temp Folders:</strong> Conversions run in auto-destroying sandboxes. The instant processing completes, the temporary workspace is permanently wiped.
+                            </div>
+                        </li>
+                        <li>
+                            <div class="popover-bullet">2</div>
+                            <div class="popover-text">
+                                <strong>RAM-Only Operations:</strong> PDF compression, rotation, and encryption execute in-memory using byte streams without writing files to disk.
+                            </div>
+                        </li>
+                        <li>
+                            <div class="popover-bullet">3</div>
+                            <div class="popover-text">
+                                <strong>Client-Side Studios:</strong> Tools like Image Editor and Quick Notes execute 100% inside your browser canvas. Your files never touch a server.
+                            </div>
+                        </li>
+                        <li>
+                            <div class="popover-bullet">4</div>
+                            <div class="popover-text">
+                                <strong>No Accounts or Tracking:</strong> Zero database storage of user files, zero telemetry trackers, and no subscription walls.
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
             <h1 class="overview-title">Everything you need to work with files.</h1>
             <p class="overview-subtitle">
                 Convert, organize, edit and create — all in one place. No account required.
             </p>
         </div>
 
-        <!-- B. FUNCTIONAL TOOL SEARCH -->
+        <!-- Tool Search Component -->
         <div class="tool-search-box">
             <div class="search-input-wrap">
                 <span class="search-icon" aria-hidden="true">
@@ -45,7 +95,82 @@
     </header>
 
     <!-- ==========================================
-         C. CATEGORY SELECTOR TABS
+         B. UNIVERSAL SMART DRAG & DROP ZONE
+         (Primary conversion action above the fold)
+         ========================================== -->
+    <section class="smart-drop-section" aria-label="File dropzone tool detection">
+        <div class="smart-dropzone" id="smartDropzone">
+            <input type="file" id="universalFileInput" class="smart-drop-input" aria-label="Upload or drop any document or image file" accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.webp">
+
+            <!-- Default State: Inviting Drop Target -->
+            <div class="dropzone-idle" id="dropzoneIdle">
+                <div class="dropzone-icon-ring" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>
+                        <path d="M12 12v9"/><path d="m8 16 4-4 4 4"/>
+                    </svg>
+                </div>
+                <div class="dropzone-text-block">
+                    <div class="dropzone-headline">
+                        <strong>Drop any file here to begin</strong> or <button type="button" class="dropzone-browse-btn" id="browseTriggerBtn">browse files</button>
+                    </div>
+                    <p class="dropzone-help">
+                        Drop a PDF, Word document, or image. We'll automatically identify your file format and offer the right tools.
+                    </p>
+                </div>
+                <div class="dropzone-format-tags" aria-hidden="true">
+                    <span class="format-pill format-pdf">.PDF</span>
+                    <span class="format-pill format-word">.DOCX</span>
+                    <span class="format-pill format-img">.PNG / .JPG</span>
+                </div>
+            </div>
+
+            <!-- Detected File & Tool Suggestions State -->
+            <div class="dropzone-detected" id="dropzoneDetected" hidden>
+                <div class="detected-file-header">
+                    <div class="detected-file-info">
+                        <div class="detected-format-badge" id="detectedFileBadge">PDF</div>
+                        <div class="detected-meta">
+                            <span class="detected-filename" id="detectedFileName">document.pdf</span>
+                            <span class="detected-filesize" id="detectedFileSize">0 KB</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-clear-drop" id="clearDroppedFileBtn" title="Drop or choose a different file">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                        <span>Change file</span>
+                    </button>
+                </div>
+
+                <div class="suggestions-container">
+                    <div class="suggestions-intro">
+                        <span class="suggestions-kicker">DETECTED ACTIONS</span>
+                        <span class="suggestions-title" id="suggestionsTitle">Select what you'd like to do with this file:</span>
+                    </div>
+                    <div class="suggestions-chips-grid" id="suggestionsGrid">
+                        <!-- Populated dynamically by main.js based on file type -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==========================================
+         C. RECENT & POPULAR TOOLS STRIP
+         ========================================== -->
+    <section class="quick-tools-strip" id="quickToolsStrip" aria-label="Recently used or popular tools">
+        <div class="quick-tools-header">
+            <span class="quick-tools-title" id="quickToolsTitle">RECENTLY USED</span>
+            <button type="button" class="quick-tools-clear" id="quickToolsClearBtn" title="Clear recent tools list" hidden>Clear history</button>
+        </div>
+        <div class="quick-tools-pills" id="quickToolsPills">
+            <!-- Populated dynamically by main.js from localStorage or default popular list -->
+        </div>
+    </section>
+
+    <!-- ==========================================
+         D. CATEGORY SELECTOR TABS
          ========================================== -->
     <nav class="category-tabs" role="tablist" aria-label="Filter tools by category">
         <button type="button" class="category-tab active" data-filter="all" role="tab" aria-selected="true">
@@ -67,7 +192,7 @@
     </nav>
 
     <!-- ==========================================
-         D. TOOL DISCOVERY SECTIONS
+         E. RICHER TOOL DISCOVERY SECTIONS
          ========================================== -->
 
     <!-- SECTION 1: PDF SUITE -->
@@ -83,106 +208,147 @@
         <div class="tool-card-grid">
             <!-- Merge PDF -->
             <a href="{% url 'merge_pdf' %}"
-               class="tool-card"
+               class="tool-card card-cat-pdf"
                data-tool="merge pdf combine join documents files reorder"
+               data-slug="merge-pdf"
+               data-name="Merge PDF"
                data-category="pdf">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-emerald">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M18 3v6h-6"/><path d="m12 9 9-9"/>
+                    <div class="tool-icon-frame icon-pdf-emerald">
+                        <!-- Distinct Merge Icon: Converging Document Layers -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4h10a2 2 0 0 1 2 2v2"/><path d="M8 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"/>
+                            <path d="M12 12v6"/><path d="m9 15 3 3 3-3"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">PDF</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-pdf">PDF</span>
+                        <span class="tool-cap-badge">UP TO 300 PGS</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">Merge PDF</h3>
-                <p class="tool-desc">Combine multiple PDF documents into a single, structured file.</p>
+                <p class="tool-desc">Combine multiple PDF documents into a single, structured file with custom page reordering.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Open tool</span>
+                    <span class="tool-privacy-tag">In-Memory</span>
                 </div>
             </a>
 
             <!-- Split PDF -->
             <a href="{% url 'split_pdf' %}"
-               class="tool-card"
+               class="tool-card card-cat-pdf"
                data-tool="split pdf extract pages separate divide cut burst"
+               data-slug="split-pdf"
+               data-name="Split PDF"
                data-category="pdf">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-teal">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8"/><path d="M9 17l3 3 3-3"/><path d="M14 8 21 1"/><path d="M10 8 3 1"/>
+                    <div class="tool-icon-frame icon-pdf-teal">
+                        <!-- Distinct Split Icon: Perforated Page Divider & Scissors -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                            <line x1="2" y1="13" x2="22" y2="13" stroke-dasharray="2 2"/>
+                            <path d="m8 10 2 3-2 3"/><path d="m16 10-2 3 2 3"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">PDF</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-pdf">PDF</span>
+                        <span class="tool-cap-badge">RANGES / ZIP</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">Split PDF</h3>
-                <p class="tool-desc">Extract custom page ranges or separate documents into distinct files.</p>
+                <p class="tool-desc">Extract custom page intervals or separate every page into an organized archive.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Open tool</span>
+                    <span class="tool-privacy-tag">Zero Retention</span>
                 </div>
             </a>
 
             <!-- Rotate PDF -->
             <a href="{% url 'rotate_pdf' %}"
-               class="tool-card"
-               data-tool="rotate pdf orientation turn pages landscape portrait 90 180"
+               class="tool-card card-cat-pdf"
+               data-tool="rotate pdf orientation turn pages landscape portrait 90 180 270"
+               data-slug="rotate-pdf"
+               data-name="Rotate PDF"
                data-category="pdf">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-amber">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+                    <div class="tool-icon-frame icon-pdf-emerald">
+                        <!-- Distinct Rotate Icon: Orbital Orientation Arc -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21.5 2v6h-6"/><path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                            <rect x="8" y="8" width="8" height="8" rx="1"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">PDF</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-pdf">PDF</span>
+                        <span class="tool-cap-badge">90° · 180° · 270°</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">Rotate PDF</h3>
-                <p class="tool-desc">Correct sideways or upside-down pages with clockwise rotation angles.</p>
+                <p class="tool-desc">Correct sideways or upside-down document scans with permanent orientation correction.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Open tool</span>
+                    <span class="tool-privacy-tag">Deflated Output</span>
                 </div>
             </a>
 
             <!-- Compress PDF -->
             <a href="{% url 'compress_pdf' %}"
-               class="tool-card"
+               class="tool-card card-cat-pdf"
                data-tool="compress pdf reduce file size shrink optimize mb kb"
+               data-slug="compress-pdf"
+               data-name="Compress PDF"
                data-category="pdf">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-olive">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <div class="tool-icon-frame icon-pdf-olive">
+                        <!-- Distinct Compress Icon: Dual Pressure Squeeze -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m10 14-7 7"/>
+                            <rect x="8" y="8" width="8" height="8" rx="1"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">PDF</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-pdf">PDF</span>
+                        <span class="tool-cap-badge">3 PROFILES</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">Compress PDF</h3>
-                <p class="tool-desc">Reduce document file sizes for quick sharing without sacrificing text clarity.</p>
+                <p class="tool-desc">Drastically reduce file size for email and portal uploads while retaining text sharpness.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Open tool</span>
+                    <span class="tool-privacy-tag">RAM-Only</span>
                 </div>
             </a>
 
             <!-- Protect PDF -->
             <a href="{% url 'protect_pdf' %}"
-               class="tool-card"
-               data-tool="protect pdf password encrypt security lock aes"
+               class="tool-card card-cat-pdf"
+               data-tool="protect pdf password encrypt security lock aes 256"
+               data-slug="protect-pdf"
+               data-name="Protect PDF"
                data-category="pdf">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-slate">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    <div class="tool-icon-frame icon-pdf-slate">
+                        <!-- Distinct Security Icon: Shield Padlock -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="16" height="11" x="4" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                            <circle cx="12" cy="16" r="1.5"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">SECURITY</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-pdf">PDF</span>
+                        <span class="tool-cap-badge">AES-256 BIT</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">Protect PDF</h3>
-                <p class="tool-desc">Encrypt confidential documents with standard AES-256 password protection.</p>
+                <p class="tool-desc">Encrypt sensitive financial, legal, or personal documents with military-grade AES-256 keys.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Open tool</span>
+                    <span class="tool-privacy-tag">Encrypted</span>
                 </div>
             </a>
         </div>
@@ -201,64 +367,92 @@
         <div class="tool-card-grid">
             <!-- Image to PDF -->
             <a href="{% url 'image_to_pdf' %}"
-               class="tool-card"
+               class="tool-card card-cat-conv"
                data-tool="image to pdf jpg jpeg png photos pictures scan convert"
+               data-slug="image-to-pdf"
+               data-name="Image to PDF"
                data-category="conversion">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-emerald">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                    <div class="tool-icon-frame icon-conv-blue">
+                        <!-- Distinct Image to PDF Icon: Photos morphing into PDF -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="13" height="13" x="3" y="3" rx="2"/><circle cx="7.5" cy="7.5" r="1.2"/>
+                            <path d="m16 11-2.5-2.5a1 1 0 0 0-1.4 0L3 16"/>
+                            <path d="M14 8h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-2"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">CONVERT</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-conv">CONVERT</span>
+                        <span class="tool-cap-badge">BATCH JPG/PNG</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">Image to PDF</h3>
-                <p class="tool-desc">Turn batches of JPG and PNG photos into a single organized PDF document.</p>
+                <p class="tool-desc">Compile photo batches into clean, formatted PDF documents with customizable page sizing.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Open tool</span>
+                    <span class="tool-privacy-tag">A4 / Custom</span>
                 </div>
             </a>
 
             <!-- Word to PDF -->
             <a href="{% url 'word_to_pdf' %}"
-               class="tool-card"
+               class="tool-card card-cat-conv"
                data-tool="word to pdf doc docx document convert format export"
+               data-slug="word-to-pdf"
+               data-name="Word to PDF"
                data-category="conversion">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-blue">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h6"/>
+                    <div class="tool-icon-frame icon-conv-indigo">
+                        <!-- Distinct Word to PDF Icon: Structured DOCX file to PDF seal -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                            <path d="M8 13h8"/><path d="M8 17h5"/>
+                            <circle cx="17" cy="18" r="3" fill="var(--surface)"/>
+                            <path d="m15.5 18 1 1 2-2"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">CONVERT</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-conv">CONVERT</span>
+                        <span class="tool-cap-badge">DOCX ENGINE</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">Word to PDF</h3>
-                <p class="tool-desc">Convert Microsoft Word (.docx) files into universally readable, fixed-layout PDFs.</p>
+                <p class="tool-desc">Convert Microsoft Word (.docx) files into universally readable, fixed-layout PDF files.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Open tool</span>
+                    <span class="tool-privacy-tag">Dual Engine</span>
                 </div>
             </a>
 
             <!-- PDF to Word -->
             <a href="{% url 'pdf_to_word' %}"
-               class="tool-card"
+               class="tool-card card-cat-conv"
                data-tool="pdf to word docx editable document extract text convert"
+               data-slug="pdf-to-word"
+               data-name="PDF to Word"
                data-category="conversion">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-blue">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M4 22h14a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v4"/><polyline points="14 2 14 8 20 8"/><path d="m2 15 2 5 2-5 2 5 2-5"/>
+                    <div class="tool-icon-frame icon-conv-cyan">
+                        <!-- Distinct PDF to Word Icon: PDF unfolding into editable text pen -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 22h14a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v4"/><polyline points="14 2 14 8 20 8"/>
+                            <path d="M2 17h7"/><path d="m6 13 4 4-4 4"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">CONVERT</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-conv">CONVERT</span>
+                        <span class="tool-cap-badge">EDITABLE DOCX</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">PDF to Word</h3>
-                <p class="tool-desc">Extract text, layout, and document structure into an editable Word document.</p>
+                <p class="tool-desc">Extract layout, typography, and text from PDF documents into editable Microsoft Word files.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Open tool</span>
+                    <span class="tool-privacy-tag">OCR Ready</span>
                 </div>
             </a>
         </div>
@@ -277,64 +471,88 @@
         <div class="tool-card-grid">
             <!-- Quick Notes -->
             <a href="{% url 'quick_notes' %}"
-               class="tool-card"
+               class="tool-card card-cat-creative"
                data-tool="quick notes whiteboard draw sketch diagram notes canvas excalidraw"
+               data-slug="quick-notes"
+               data-name="Quick Notes"
                data-category="creative">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-emerald">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>
+                    <div class="tool-icon-frame icon-creative-amber">
+                        <!-- Distinct Whiteboard Icon: Canvas Pen & Sticky Note -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                            <path d="m15 5 3 3"/><path d="M3 10h5"/><path d="M3 14h3"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">CANVAS</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-creative">STUDIO</span>
+                        <span class="tool-cap-badge">VECTOR CANVAS</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">Quick Notes</h3>
-                <p class="tool-desc">Infinite vector whiteboard for freehand sketches, diagrams, arrows, and sticky notes.</p>
+                <p class="tool-desc">Infinite vector whiteboard for freehand sketches, diagramming, sticky notes, and instant export.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Open canvas</span>
+                    <span class="tool-privacy-tag">Client-Side</span>
                 </div>
             </a>
 
             <!-- Image Editor -->
             <a href="{% url 'image_editor' %}"
-               class="tool-card"
+               class="tool-card card-cat-creative"
                data-tool="image editor photo crop resize rotate filter contrast text studio"
+               data-slug="image-editor"
+               data-name="Image Editor"
                data-category="creative">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-violet">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <div class="tool-icon-frame icon-creative-violet">
+                        <!-- Distinct Photo Studio Icon: Crop Reticle & Exposure Sliders -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>
+                            <circle cx="12" cy="12" r="2"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">STUDIO</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-creative">STUDIO</span>
+                        <span class="tool-cap-badge">BROWSER PHOTO LAB</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">Image Editor</h3>
-                <p class="tool-desc">In-browser photo studio to crop, resize, rotate, apply adjustments, and add text.</p>
+                <p class="tool-desc">Crop, resize, rotate, enhance lighting, apply adjustments, and add text directly in your browser.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Open studio</span>
+                    <span class="tool-privacy-tag">Client-Side</span>
                 </div>
             </a>
 
             <!-- Collage Maker -->
             <a href="{% url 'collage_maker' %}"
-               class="tool-card"
+               class="tool-card card-cat-creative"
                data-tool="collage maker photo grid arrange multi layout pictures combine"
+               data-slug="collage-maker"
+               data-name="Collage Maker"
                data-category="creative">
                 <div class="tool-card-head">
-                    <div class="tool-icon-frame icon-amber">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 12h18"/><path d="M12 3v18"/>
+                    <div class="tool-icon-frame icon-creative-rose">
+                        <!-- Distinct Collage Icon: Asymmetrical Grid Mosaic -->
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 11h18"/><path d="M11 11v10"/>
+                            <circle cx="7" cy="7" r="1.5"/>
                         </svg>
                     </div>
-                    <span class="tool-meta-tag">LAYOUT</span>
+                    <div class="tool-badge-cluster">
+                        <span class="tool-meta-tag tag-creative">STUDIO</span>
+                        <span class="tool-cap-badge">ASPECT RATIOS</span>
+                    </div>
                     <span class="card-arrow-icon" aria-hidden="true">→</span>
                 </div>
                 <h3 class="tool-title">Collage Maker</h3>
-                <p class="tool-desc">Compose multiple photos into customizable grid collages with aspect ratio and spacing controls.</p>
+                <p class="tool-desc">Compose multiple photos into customizable grid collages with border-radius, background, and spacing controls.</p>
                 <div class="tool-card-foot">
                     <span class="tool-action-label">Create collage</span>
+                    <span class="tool-privacy-tag">Client-Side</span>
                 </div>
             </a>
         </div>
@@ -355,21 +573,20 @@
     </div>
 
     <!-- ==========================================
-         E. SUBTLE BOTTOM EDITORIAL PRINCIPLE STRIP
-         (Replaces the 4 generic decorative marketing cards)
+         F. EDITORIAL PRINCIPLE STRIP
          ========================================== -->
     <div class="studio-principles-strip">
         <div class="principle-item">
             <span class="principle-bullet">▪</span>
-            <span class="principle-text"><strong>Instant Execution</strong> — Zero account registration or queues.</span>
+            <span class="principle-text"><strong>Instant Execution</strong> — Zero account registration, credit cards, or queues.</span>
         </div>
         <div class="principle-item">
             <span class="principle-bullet">▪</span>
-            <span class="principle-text"><strong>Private Sessions</strong> — Files processed in-memory without server storage.</span>
+            <span class="principle-text"><strong>Private Sessions</strong> — Ephemeral processing with automatic file destruction.</span>
         </div>
         <div class="principle-item">
             <span class="principle-bullet">▪</span>
-            <span class="principle-text"><strong>Cross-Device</strong> — Designed for desktop precision and mobile utility.</span>
+            <span class="principle-text"><strong>Cross-Device</strong> — Responsive performance on desktop workstations and mobile browsers.</span>
         </div>
     </div>
 
